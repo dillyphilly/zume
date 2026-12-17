@@ -1,0 +1,341 @@
+% ========================================
+% [Position] at [Company Name]
+% [yy.mm.dd]
+% ========================================
+
+\documentclass[11pt,letterpaper]{article}
+
+% Packages
+\usepackage[left=0.5in,top=0.5in,right=0.5in,bottom=0.5in]{geometry}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{pifont}
+
+% For sans-serif font
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+
+% ========================================
+% STYLING CONSTANTS - EDIT HERE
+% ========================================
+
+% --- Spacing Constants ---
+\newcommand{\headerNameSpacing}{\vspace{4pt}}
+\newcommand{\headerLocationSpacing}{\vspace{2pt}}
+\newcommand{\itemVerticalSpacing}{\vspace{8pt}}
+\newcommand{\subheadingVerticalOffset}{}
+\newcommand{\bulletItemSpacing}{}
+
+% --- Section Title Spacing ---
+\newcommand{\sectionSpacingBefore}{0pt}
+\newcommand{\sectionSpacingAfter}{4pt}
+
+% --- Font Size Constants ---
+\newcommand{\nameFontSize}{\LARGE}
+\newcommand{\sectionFontSize}{}
+\newcommand{\bodySmallFont}{\small}
+
+% --- Itemize Environment Settings ---
+\setlist[itemize,1]{leftmargin=0in, label={}}
+\setlist[itemize,2]{leftmargin=1.7em, labelsep=1em, topsep=-6pt, itemsep=-2pt, before=\sloppy}
+
+
+% ========================================
+% END STYLING CONSTANTS
+% ========================================
+
+% Hyperlink setup
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={Dylan Phillips CV},
+    pdfauthor={Dylan Phillips}
+}
+
+% Remove page numbers
+\pagestyle{empty}
+
+% Section formatting
+\titleformat{\section}{\sectionFontSize\bfseries}{}{0em}{}[\titlerule]
+\titlespacing*{\section}{0pt}{\sectionSpacingBefore}{\sectionSpacingAfter}
+
+% Custom commands
+\newcommand{\resumeSubheading}[4]{
+  \item
+    \begin{tabular*}{\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{#3} & \textit{#4} \\
+    \end{tabular*}\subheadingVerticalOffset
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+  \item
+    \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+    \end{tabular*}\subheadingVerticalOffset
+}
+
+\newcommand{\resumeItem}[1]{
+  \item\bodySmallFont{#1 \bulletItemSpacing}
+}
+
+\renewcommand{\labelitemii}{$\circ$}
+
+\begin{document}
+
+%----------HEADING----------
+\begin{center}
+    \textbf{\nameFontSize Dylan Phillips} \\ \headerNameSpacing
+    \bodySmallFont \textit{Boston, MA} \\ \headerLocationSpacing
+    \bodySmallFont (408) 966-5319 $|$ 
+    \href{mailto:dphillips072402@gmail.com}{dphillips072402@gmail.com} $|$ 
+    \href{https://www.linkedin.com/in/dylan-phillips-17b3001b5/}{LinkedIn} $|$ 
+    \href{https://github.com/drphilllips}{GitHub} $|$ 
+    \href{https://dylanphillips.vercel.app}{Portfolio}
+\end{center}
+
+%-----------EDUCATION-----------
+\section{EDUCATION}
+  \begin{itemize}
+    \bodySmallFont{\item{
+     \textbf{Worcester Polytechnic Institute (WPI), GPA 3.8/4.0} \hfill \textbf{Graduated 2024} \\
+     M.S. in Data Science, B.S. in Computer Science \hfill Worcester, MA
+
+     \textbf{Relevant Courses:} Object-Oriented Programming, Systems Programming, Algorithms, Software Engineering, Operating Systems, Artificial Intelligence (Grad), Machine Learning (Grad), Big Data Analytics (Grad), Data Mining (Grad), User Experience Design (Grad), Database Management Systems (Grad), Statistics for Data Science (Grad), Project Management (Grad), Marketing Analytics (Grad), Business Intelligence (Grad)
+    }}
+    \itemVerticalSpacing
+
+    \textbf{Saint Francis High School, GPA 4.2/4.0} \hfill \textbf{Graduated 2020} \\
+    AP Calculus, AP Physics, AP Statistics, AP Computer Science, AP Chinese \hfill Mountain View, CA
+  \end{itemize}
+
+%-----------SKILLS-----------
+\section{SKILLS}
+  \begin{itemize}
+    \bodySmallFont{\item{
+     \textbf{Programming Languages:} Python, Java, C, C++, HTML, CSS, JavaScript, TypeScript, SQL \\
+     \textbf{Frameworks \& Libraries:} React, Vue, NodeJS, NuxtJS, Bun, Drizzle, Flask, Django, Framer Motion \\
+     \textbf{Data Science \& AI:} Machine Learning, Clustering, LangGraph, LangChain, TensorFlow, Keras, Scikit-Learn, NLP \\
+     \textbf{Software Engineering:} Project Management, Full-Stack Development, REST APIs, Agile, Scrum, Git, CI/CD \\
+     \textbf{Event Planning \& Leadership:} Philanthropy, Community Engagement, Professional Communication
+    }}
+  \end{itemize}
+
+%-----------EXPERIENCE-----------
+\section{EXPERIENCE}
+  \begin{itemize}
+    \bodySmallFont{\item{
+     \textbf{Software Engineer - Data Products $|$ Wingbrace} \hfill \textbf{Mar 2026 --- Present}
+     \begin{itemize}
+        \item Converted a \textbf{Python ETL pipeline} to \underline{column-based operations}, reducing runtime from \textbf{4 minutes to 0.2 seconds}.
+        \item Led CI/CD automation for \textbf{two new apps}, introducing \underline{linting} \& \underline{testing} stages to ensure \textbf{better code quality} across \textbf{Vue/JS} frontend \& \textbf{Python} backend.
+        \item Lead of \textbf{Knowledge Exchange}, organizing in-house \textit{"Ted Talks"} for \underline{new ideas} \& \underline{pertinent information}, \textbf{connecting teams \& resources}.
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{Web \& Mobile Application Developer $|$ 5280 Auto Body Shop} \hfill \textbf{Jun 2025 --- Feb 2026}
+     \begin{itemize}
+        \item Envisioned \& engineered a \textbf{full-stack web \& mobile application} (Figma, Django, React, React-Native) for auto body shops to \textbf{enhance engagement between customers and employees}, encouraging \textbf{repeat business}
+        \item New \underline{repairs process faster} and overall \underline{repair times are reduced}, \textbf{saving shops time and money}
+     \end{itemize} \itemVerticalSpacing
+
+     \textbf{AI Software Engineer $|$ Socotec} \hfill \textbf{Oct 2024 --- Jun 2025}
+     \begin{itemize}
+        \item Led UX of Conflict Check \textbf{web application} (Figma, React, Django, PostgreSQL) for \textbf{150+} executives/managers; new client leads processed up to \textbf{48 hours} sooner, reducing costs by \textbf{~\$3,000,000/day} saved
+        \item Developed a \textbf{React Native app} (iOS + Android) to \textbf{100+} Building Envelope Inspectors featuring \underline{speech-to-report} (OpenAI Whisper + AWS ChatBedrock) and \underline{DOCX/PDF generation}; reduced report writing time by \textbf{6 hours/report} saving inspectors \textbf{~30 hours/week}
+        \item Built a cost-efficient \textbf{Document QA Agent} (LangChain, LangGraph, AWS ChatBedrock) for \textbf{over 14,000} employees; generates \underline{document summaries} and \underline{tables} upon request, \textbf{boosting efficiency} and \textbf{increasing data access}
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{Data Science Consultant $|$ The Hanover Insurance Group} \hfill \textbf{Aug 2024 --- Dec 2024}
+     \begin{itemize}
+        \item Built \textbf{customer segmentation models} for \textbf{5M+} rows of data, each with \textbf{over 1500} features
+        \item Created \textbf{customer segments} via \underline{dimensionality reduction} and \underline{k-means clustering}; defined \textbf{segment profiles} using \underline{statistics} and insurance \underline{domain knowledge}; presented \textbf{business outcomes} to executive stakeholders
+        \item Earned the \textbf{Bronze Graduate Qualifying Project Award} and \textbf{Team MVP} for our \textbf{impactful presentation}
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{Contract Python Automation Engineer $|$ Harper \& Two} \hfill \textbf{Aug 2024 --- Oct 2024}
+     \begin{itemize}
+        \item Led \textbf{contract development} of a \textbf{commissions processing tool}; implemented a \underline{continuous learning system}
+        \item \textbf{Reduced costs by 3x}, going from \textbf{3} accountants to only \textbf{1} system admin
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{Python Automation Engineer $|$ Taarcom} \hfill \textbf{Jun 2022 --- Aug 2024}
+     \begin{itemize}
+        \item Developed \textbf{3 Python-based Excel-automation apps} (PyQt, Pandas) and redesigned the \textbf{company website} (Wix)
+        \item Automated \textbf{data lookups} and \textbf{report generation}, saving inside sales team \textbf{10+ hours/month}
+        \item Created a \textbf{commissions analysis program} to \underline{query data upon request}, increasing \textbf{data leverage} for sales decisions
+     \end{itemize} \itemVerticalSpacing
+
+     \textbf{Online STEM Instructor $|$ ID Tech} \hfill \textbf{May 2022 --- Jun 2022}
+     \begin{itemize}
+        \item Tailored \textbf{online lesson plans} and taught K-12 students in \underline{math}, \underline{science}, and \underline{programming}
+        \item Received \textbf{5-star reviews through all my lessons}
+     \end{itemize} \itemVerticalSpacing
+
+    \textbf{Cashier $|$ Chipotle} \hfill \textbf{Aug 2019 --- Aug 2020}
+     \begin{itemize}
+        \item Experience in a \textbf{high-efficiency restaurant} as burrito-roller, cashier, dish-washer and janitor
+        \item Learned to value \underline{hard work} and \underline{teamwork}
+     \end{itemize} \itemVerticalSpacing
+
+     \textbf{Summer School Teacher's Assistant $|$ Math Enrichment} \hfill \textbf{Jun 2018 --- Aug 2018}
+     \begin{itemize}
+        \item \textbf{Over 100 hours of volunteer service} teaching elementary \underline{math} \& \underline{English}
+        \item Paid service for \underline{morning and after-school care}
+     \end{itemize} \itemVerticalSpacing
+    }}
+  \end{itemize}
+
+%-----------PROJECTS-----------
+\section{PROJECTS}
+  \begin{itemize}
+    \bodySmallFont{\item{
+     \textbf{Portfolio Website $|$ React, Framer Motion} \hfill \textbf{Dec 2025}
+     \begin{itemize}
+        \item Designed and deployed a \textbf{feature-rich user experience} with \underline{React} \& \underline{Framer Motion}
+        \item Crafted a repeatable, \textbf{responsive layout} to provide a \underline{streamlined UI} across all devices
+        \item \textbf{Continuous Integration \& Deployment (CI/CD)} with \underline{Vercel}
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{Minecraft Playground $|$ React, Algorithms} \hfill \textbf{Nov 2025 --- Dec 2025}
+     \begin{itemize}
+        \item Developed \textbf{procedural}, web-based tools for grid-circle, dome, and image generation
+        \item Used \textbf{LAB-color conversions} and \textbf{algorithms} to translate images to Minecraft block-art
+        \item Crafted a \textbf{responsive design} to have a \underline{seamless UI} across all devices
+     \end{itemize} \itemVerticalSpacing
+    
+     \textbf{Event Task Manager $|$ PostgreSQL, Express, React, NodeJS} \hfill \textbf{Jan 2024 --- May 2024}
+     \begin{itemize}
+        \item Designed and deployed a \textbf{full-stack} \underline{PostgreSQL}, \underline{Express}, \underline{React}, and \underline{NodeJS} system for the WPI Events Office
+        \item Improved \textbf{communication}, raised \textbf{awareness} of events, and increased \textbf{access} to resources
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{EcoTarium Explorer Accessibility App $|$ React-Native, Omeka CRM} \hfill \textbf{May 2023 --- Mar 2024}
+     \begin{itemize}
+        \item Developed a \textbf{React-Native mobile app} with \underline{GPS navigation}, \underline{speech-to-text} and \underline{screen-reader compatibility}
+        \item Empowers \textbf{visually-impaired visitors} to \underline{navigate safely} and \underline{experience the exhibits fully}
+        \item Provides \textbf{all visitors} \underline{engaging content} and \underline{live updates} to encourage \textbf{repeat attendance}
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{New Recruitment Channels Research Project} \hfill \textbf{Oct 2022 --- Dec 2022}
+     \begin{itemize}
+        \item Conducted \underline{surveys}, \underline{interviews}, and \underline{focus groups} in Hangzhou, China to understand employment strategies for students
+        \item Uncovered \textbf{cultural networking strategies} to improve student \underline{job-search success rates}
+     \end{itemize} \itemVerticalSpacing
+    }}
+  \end{itemize}
+
+%-----------LEADERSHIP & EXTRACURRICULAR ACTIVITES-----------
+\section{LEADERSHIP \& EXTRACURRICULAR ACTIVITIES}
+  \begin{itemize}
+    \bodySmallFont{\item{
+     \textbf{Team Member $|$ WPI Varsity Rowing} \hfill \textbf{Oct 2023 --- Dec 2024}
+     \begin{itemize}
+        \item Walked on as a senior, demonstrating commitment to \textbf{hard work} and \textbf{perseverance}
+        \item Developed \underline{teamwork} and \underline{leadership skills} through rigorous training and competition
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{VP of Programming $|$ WPI Greek Life} \hfill \textbf{Jan 2023 --- Apr 2023}
+     \begin{itemize}
+        \item Organized \textbf{large-scale events} for \textbf{1500+ Greek-life members}, fostering \underline{engagement} and \underline{community}
+        \item Managed \underline{logistics}, \underline{budgeting}, and \underline{execution} of \textbf{Greek Week}, a week-long event series
+     \end{itemize} \itemVerticalSpacing
+
+     \textbf{Community Service Chairman $|$ Sigma Alpha Epsilon Fraternity} \hfill \textbf{May 2022 --- Dec 2022}
+     \begin{itemize}
+        \item \textbf{Established lasting relationships} with \textbf{two} national service organizations
+        \item Lead organizer of \textbf{two signature service events} with Be the Match and Sleep in Heavenly Peace
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{Team Member $|$ WPI Varsity Baseball} \hfill \textbf{Sep 2020 --- May 2021}
+     \begin{itemize}
+        \item Applied \underline{teamwork} and \underline{discipline} in a competitive athletic environment
+     \end{itemize} \itemVerticalSpacing
+    }}
+  \end{itemize}
+
+%-----------EVENT PLANNING-----------
+\section{EVENT PLANNING}
+  \begin{itemize}
+    \bodySmallFont{\item{
+     \textbf{Maui Strong Fundraiser $|$ Shaka + Sigma Alpha Epsilon Fraternity} \hfill \textbf{Aug 2023 --- Sep 2023}
+     \begin{itemize}
+        \item Co-organized a \textbf{campus-wide fundraising event} at WPI in response to Maui's disastrous 2023 Lahaina wildfires
+        \item \textbf{Raised \$2,300 over three days} selling homemade Hawaiian food to hungry WPI students
+        \item Donated all proceeds to \underline{Maui United Way} for an \textbf{equitable rebuild in Lahaina}
+     \end{itemize} \itemVerticalSpacing
+
+     \textbf{Greek Week $|$ WPI Greek Life} \hfill \textbf{Dec 2022 --- Apr 2023}
+     \begin{itemize}
+        \item Co-organized a week of fun for \textbf{more than 1500 fraternity and sorority members}
+        \item \textbf{Seven days of campus-wide events} with \underline{philanthropy}, \underline{community service}, and a \underline{talent show}
+     \end{itemize} \itemVerticalSpacing
+
+     \textbf{Be the Match on the Quad $|$ Sigma Alpha Epsilon Fraternity} \hfill \textbf{Aug 2022 --- Oct 2022}
+     \begin{itemize}
+        \item \textbf{Lead organizer} of SAE’s \textbf{signature service event} with food, music, and \textbf{over 100 volunteers}
+        \item \textbf{Recruited over 500 potential stem-cell donors} for cancer patients in need
+     \end{itemize} \itemVerticalSpacing
+
+     \textbf{LancerHacks $|$ Saint Francis High School Programming Club} \hfill \textbf{Oct 2019 --- Mar 2020}
+     \begin{itemize}
+        \item \textbf{Co-organizer} of Saint Francis's \textbf{first 12-hour hackathon}
+        \item Host to \textbf{over 200 attendees} and \textbf{50+ guest speakers} from Silicon Valley tech companies
+     \end{itemize} \itemVerticalSpacing
+    }}
+  \end{itemize}
+
+%-----------AWARDS-----------
+\section{AWARDS}
+  \begin{itemize}
+    \bodySmallFont{\item{
+     \textbf{Bronze Graduate Qualifying Project Award \& Team MVP} \hfill \textbf{2024} \\
+     The Hanover Insurance Group
+    
+     \textbf{WPI Presidential Scholarship} \hfill \textbf{2020} \\
+     Worcester Polytechnic Institute \\
+     Recipient from 2020 to 2024
+     
+     \textbf{AP Chinese Student of the Year Award} \hfill \textbf{2020} \\
+     Saint Francis High School
+     
+     \textbf{Br. Eamon Schaffer Service Award} \hfill \textbf{2018} \\
+     Saint Francis High School \\
+     Over 100 hours of community service in one year
+    }}
+  \end{itemize}
+
+%-----------PUBLICATIONS-----------
+\section{PUBLICATIONS}
+  \begin{itemize}
+    \bodySmallFont{\item{
+     \textbf{EcoTarium Explorer: Increasing Accessibility at the Worcester EcoTarium} \hfill \textbf{WPI, 2024}
+     \begin{itemize}
+      \item Organized \textbf{key user studies} with \underline{visually impaired participants}, converted results into \textbf{impactful code}
+      \item Developed \textbf{critical accessibility features}, \underline{speech-to-text}, \underline{screen-reader compatibility}, and \underline{GPS navigation}
+     \end{itemize} \itemVerticalSpacing
+     
+     \textbf{New Recruitment Channels: Exploration of College Student Employment in China} \hfill \textbf{WPI, 2022}
+     \begin{itemize}
+         \item Collected data from \underline{surveys}, \underline{focus groups}, and \underline{interviews} with \textbf{over 200} Chinese students and employers
+         \item Used \textbf{factor analysis} and \textbf{multiple linear regression} to identify \underline{key factors in networking success}
+     \end{itemize}
+    }}
+  \end{itemize}
+
+%-----------LANGUAGES-----------
+\section{LANGUAGES}
+  \begin{itemize}
+    \bodySmallFont{\item{
+     \textbf{Mandarin Chinese | Advanced} \hfill \textbf{5+ Years}
+     \begin{itemize}
+        \item Studied \textbf{5 years} of Mandarin Chinese between high school and college
+        \item Conducted an \textbf{international project} with students in Hangzhou, China
+        \item Received the \textbf{AP Chinese Student of the Year Award} in my senior year of high school
+     \end{itemize}
+    }}
+  \end{itemize}
+
+\end{document}
