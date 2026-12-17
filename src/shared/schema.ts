@@ -52,7 +52,10 @@ export const PlanBullet = z.object({
   source_ids: z.array(z.string()).describe("ids of the original bullets this bullet is derived from"),
   priority: Priority,
 });
-export const PlanEntry = z.object({ id: z.string(), priority: Priority, bullets: z.array(PlanBullet) });
+export const PlanEntry = z.object({
+  id: z.string(), priority: Priority,
+  bullets: z.array(PlanBullet).default([]).describe("Rewritten bullets. Omit or leave empty for awards (they have no bullets)."),
+});
 export const Plan = z.object({
   position: z.string().describe("Job title from the JD"),
   company: z.string().describe("Hiring company name from the JD"),

@@ -57,16 +57,22 @@ export class AnthropicLLM implements LLM {
     if (req.feedback) {
       user += `\n\n<previous_plan>\n${JSON.stringify(req.feedback.plan)}\n</previous_plan>\n\nRevise the previous plan to fix the following, changing as little else as possible, and resubmit the COMPLETE plan:\n- ${req.feedback.notes.join("\n- ")}`;
     }
-    const schema = z.toJSONSchema(Plan) as any;
-    const res = await this.client.messages.create({
+    const schema = z.toJSONSchema(Plan, { io: "input" }) as any;
+    const call = async (content: string) => this.client.messages.create({
       model: this.model, max_tokens: 12000, system: SYSTEM,
       tools: [{ name: "submit_plan", description: "Submit the tailored resume plan.", input_schema: schema }],
       tool_choice: { type: "tool", name: "submit_plan" },
-      messages: [{ role: "user", content: user }],
+      messages: [{ role: "user", content }],
     });
-    const block = res.content.find((b) => b.type === "tool_use");
-    if (!block || block.type !== "tool_use") throw new Error("Model returned no plan");
-    return Plan.parse(block.input);
+    const parse = (res: Awaited<ReturnType<typeof call>>) => {
+      const block = res.content.find((b) => b.type === "tool_use");
+      if (!block || block.type !== "tool_use") throw new Error("Model returned no plan");
+      return Plan.safeParse(block.input);
+    };
+    let r = parse(await call(user));
+    if (!r.success) r = parse(await call(`${user}\n\nYour previous submission was malformed (${r.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}). Submit a complete, valid plan.`));
+    if (!r.success) throw new Error(`Model returned an invalid plan: ${r.error.message.slice(0, 500)}`);
+    return r.data;
   }
 }
 

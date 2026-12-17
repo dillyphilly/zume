@@ -42,3 +42,11 @@ test("sanitize drops unknown courses, ids and skills", () => {
   expect(s.experience.some((e) => e.id === "nope")).toBe(false);
   expect(s.skills[0]!.items).not.toContain("Rust");
 });
+
+test("plan parsing tolerates entries with no bullets field (awards)", async () => {
+  const { Plan } = await import("../src/shared/schema");
+  const plan: any = fullPlan(cv);
+  for (const a of plan.awards) delete a.bullets;
+  const parsed = Plan.parse(plan);
+  expect(parsed.awards[0]!.bullets).toEqual([]);
+});
