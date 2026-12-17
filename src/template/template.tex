@@ -1,0 +1,95 @@
+% ========================================
+% %%HEADER_TITLE%%
+% %%HEADER_DATE%%
+% ========================================
+
+\documentclass[11pt,letterpaper]{article}
+
+% Packages
+\usepackage[left=0.5in,top=0.5in,right=0.5in,bottom=0.5in]{geometry}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{pifont}
+
+% For sans-serif font
+% TeX Gyre Heros = Helvetica clone that works under Tectonic/XeTeX (the legacy `helvet` Type1 fonts do not)
+\usepackage{tgheros}
+\usepackage[T1]{fontenc}
+\renewcommand{\familydefault}{\sfdefault}
+\hyphenpenalty=10000 % no mid-word breaks (e.g. "Ope-nAI")
+\exhyphenpenalty=10000
+
+% ========================================
+% STYLING CONSTANTS - EDIT HERE
+% ========================================
+
+% --- Spacing Constants ---
+\newcommand{\headerNameSpacing}{\vspace{4pt}}
+\newcommand{\headerLocationSpacing}{\vspace{2pt}}
+\newcommand{\itemVerticalSpacing}{\vspace{%%ITEM_SPACE%%pt}}
+\newcommand{\subheadingVerticalOffset}{}
+\newcommand{\bulletItemSpacing}{}
+
+% --- Section Title Spacing ---
+\newcommand{\sectionSpacingBefore}{0pt}
+\newcommand{\sectionSpacingAfter}{4pt}
+
+% --- Font Size Constants ---
+\newcommand{\nameFontSize}{\LARGE}
+\newcommand{\sectionFontSize}{}
+\newcommand{\bodySmallFont}{\small}
+
+% --- Itemize Environment Settings ---
+\setlist[itemize,1]{leftmargin=0in, label={}}
+\setlist[itemize,2]{leftmargin=1.7em, labelsep=1em, topsep=-6pt, itemsep=-2pt, before=\sloppy}
+
+
+% ========================================
+% END STYLING CONSTANTS
+% ========================================
+
+% Hyperlink setup
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    pdftitle={%%PDF_TITLE%%},
+    pdfauthor={%%PDF_AUTHOR%%}
+}
+
+% Remove page numbers
+\pagestyle{empty}
+
+% Section formatting
+\titleformat{\section}{\sectionFontSize\bfseries}{}{0em}{}[\titlerule]
+\titlespacing*{\section}{0pt}{\sectionSpacingBefore}{\sectionSpacingAfter}
+
+% Custom commands
+\newcommand{\resumeSubheading}[4]{
+  \item
+    \begin{tabular*}{\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{#3} & \textit{#4} \\
+    \end{tabular*}\subheadingVerticalOffset
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+  \item
+    \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+    \end{tabular*}\subheadingVerticalOffset
+}
+
+\newcommand{\resumeItem}[1]{
+  \item\bodySmallFont{#1 \bulletItemSpacing}
+}
+
+\renewcommand{\labelitemii}{$\circ$}
+
+
+\begin{document}
+
+%%BODY%%
+\end{document}

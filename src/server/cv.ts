@@ -1,0 +1,24 @@
+import { readFileSync } from "fs";
+import YAML from "yaml";
+import { CV, ALL_SECTIONS, type SectionKey } from "../shared/schema";
+
+export const ROOT = new URL("../../", import.meta.url).pathname;
+
+export function loadCV(path = ROOT + "data/cv.yaml"): CV {
+  return CV.parse(YAML.parse(readFileSync(path, "utf8")));
+}
+
+/** Lookup tables used by validators/renderers. */
+export function indexCV(cv: CV) {
+  const entries = new Map<string, { section: SectionKey; entry: any }>();
+  const bullets = new Map<string, { text: string; facts: string[]; entryId: string; section: SectionKey }>();
+  for (const key of ALL_SECTIONS) {
+    for (const e of cv.sections[key] as any[]) {
+      entries.set(`${key}:${e.id}`, { section: key, entry: e });
+      for (const b of e.bullets ?? []) bullets.set(b.id, { text: b.text, facts: b.facts ?? [], entryId: e.id, section: key });
+    }
+  }
+  const profile = new Map<string, string>(cv.profile.facts.map((f, i) => [`profile-${i + 1}`, f]));
+  return { entries, bullets, profile };
+}
+export type CVIndex = ReturnType<typeof indexCV>;

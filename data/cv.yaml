@@ -1,0 +1,389 @@
+contact:
+  name: Dylan Phillips
+  location: Boston, MA
+  phone: (408) 966-5319
+  email: dphillips072402@gmail.com
+  links:
+    - label: LinkedIn
+      url: https://www.linkedin.com/in/dylan-phillips-17b3001b5/
+    - label: GitHub
+      url: https://github.com/drphilllips
+    - label: Portfolio
+      url: https://dylanphillips.vercel.app
+education:
+  - id: wpi
+    institution: Worcester Polytechnic Institute (WPI)
+    gpa: 3.8/4.0
+    degree: M.S. in Data Science, B.S. in Computer Science
+    graduated: "2024"
+    location: Worcester, MA
+    courses_pool:
+      - Object-Oriented Programming
+      - Systems Programming
+      - Algorithms
+      - Software Engineering
+      - Operating Systems
+      - Artificial Intelligence (Grad)
+      - Machine Learning (Grad)
+      - Big Data Analytics (Grad)
+      - Data Mining (Grad)
+      - User Experience Design (Grad)
+      - Database Management Systems (Grad)
+      - Statistics for Data Science (Grad)
+      - Project Management (Grad)
+      - Marketing Analytics (Grad)
+      - Business Intelligence (Grad)
+  - id: saint-francis
+    institution: Saint Francis High School
+    gpa: 4.2/4.0
+    graduated: "2020"
+    location: Mountain View, CA
+    detail_line: AP Calculus, AP Physics, AP Statistics, AP Computer Science, AP Chinese
+profile:
+  facts:
+    - Software engineer with M.S. in Data Science and B.S. in Computer Science from WPI (graduated 2024, GPA 3.8/4.0)
+    - Professional software and automation experience since June 2022
+    - Full-stack web and mobile development with React, React Native, Vue, Django, NodeJS, Python and PostgreSQL
+    - Built LLM applications with LangChain, LangGraph, OpenAI Whisper and AWS ChatBedrock
+    - Data science experience including customer segmentation on 5M+ rows and k-means clustering
+    - CI/CD, linting and testing automation for Vue/JS frontends and Python backends
+    - Python automation and ETL pipeline optimization, including a runtime reduction from 4 minutes to 0.2 seconds
+    - Leadership and event-planning experience including events for 1500+ students and philanthropic fundraising
+    - Advanced Mandarin Chinese (5+ years of study)
+skills_pool:
+  categories:
+    - name: Programming Languages
+      items:
+        - Python
+        - Java
+        - C
+        - C++
+        - HTML
+        - CSS
+        - JavaScript
+        - TypeScript
+        - SQL
+    - name: Frameworks & Libraries
+      items:
+        - React
+        - Vue
+        - NodeJS
+        - NuxtJS
+        - Bun
+        - Drizzle
+        - Flask
+        - Django
+        - Framer Motion
+    - name: Data Science & AI
+      items:
+        - Machine Learning
+        - Clustering
+        - LangGraph
+        - LangChain
+        - TensorFlow
+        - Keras
+        - Scikit-Learn
+        - NLP
+    - name: Software Engineering
+      items:
+        - Project Management
+        - Full-Stack Development
+        - REST APIs
+        - Agile
+        - Scrum
+        - Git
+        - CI/CD
+    - name: Event Planning & Leadership
+      items:
+        - Philanthropy
+        - Community Engagement
+        - Professional Communication
+sections:
+  experience:
+    - id: wingbrace
+      title: Software Engineer - Data Products
+      subtitle: Wingbrace
+      start: 2026-03
+      end: present
+      bullets:
+        - id: wingbrace-1
+          text: Converted a **Python ETL pipeline** to __column-based operations__, reducing runtime from **4 minutes to 0.2 seconds**.
+        - id: wingbrace-2
+          text: Led CI/CD automation for **two new apps**, introducing __linting__ & __testing__ stages to ensure **better code quality** across **Vue/JS** frontend & **Python** backend.
+        - id: wingbrace-3
+          text: Lead of **Knowledge Exchange**, organizing in-house *"Ted Talks"* for __new ideas__ & __pertinent information__, **connecting teams & resources**.
+    - id: 5280-auto-body
+      title: Web & Mobile Application Developer
+      subtitle: 5280 Auto Body Shop
+      start: 2025-06
+      end: 2026-02
+      bullets:
+        - id: 5280-auto-body-1
+          text: Envisioned & engineered a **full-stack web & mobile application** (Figma, Django, React, React-Native) for auto body shops to **enhance engagement between customers and employees**, encouraging **repeat business**
+        - id: 5280-auto-body-2
+          text: New __repairs process faster__ and overall __repair times are reduced__, **saving shops time and money**
+    - id: socotec
+      title: AI Software Engineer
+      subtitle: Socotec
+      start: 2024-10
+      end: 2025-06
+      bullets:
+        - id: socotec-1
+          text: Led UX of Conflict Check **web application** (Figma, React, Django, PostgreSQL) for **150+** executives/managers; new client leads processed up to **48 hours** sooner, reducing costs by **~$3,000,000/day** saved
+        - id: socotec-2
+          text: Developed a **React Native app** (iOS + Android) to **100+** Building Envelope Inspectors featuring __speech-to-report__ (OpenAI Whisper + AWS ChatBedrock) and __DOCX/PDF generation__; reduced report writing time by **6 hours/report** saving inspectors **~30 hours/week**
+        - id: socotec-3
+          text: Built a cost-efficient **Document QA Agent** (LangChain, LangGraph, AWS ChatBedrock) for **over 14,000** employees; generates __document summaries__ and __tables__ upon request, **boosting efficiency** and **increasing data access**
+    - id: hanover
+      title: Data Science Consultant
+      subtitle: The Hanover Insurance Group
+      start: 2024-08
+      end: 2024-12
+      bullets:
+        - id: hanover-1
+          text: Built **customer segmentation models** for **5M+** rows of data, each with **over 1500** features
+        - id: hanover-2
+          text: Created **customer segments** via __dimensionality reduction__ and __k-means clustering__; defined **segment profiles** using __statistics__ and insurance __domain knowledge__; presented **business outcomes** to executive stakeholders
+        - id: hanover-3
+          text: Earned the **Bronze Graduate Qualifying Project Award** and **Team MVP** for our **impactful presentation**
+    - id: harper-two
+      title: Contract Python Automation Engineer
+      subtitle: Harper & Two
+      start: 2024-08
+      end: 2024-10
+      bullets:
+        - id: harper-two-1
+          text: Led **contract development** of a **commissions processing tool**; implemented a __continuous learning system__
+        - id: harper-two-2
+          text: "**Reduced costs by 3x**, going from **3** accountants to only **1** system admin"
+    - id: taarcom
+      title: Python Automation Engineer
+      subtitle: Taarcom
+      start: 2022-06
+      end: 2024-08
+      bullets:
+        - id: taarcom-1
+          text: Developed **3 Python-based Excel-automation apps** (PyQt, Pandas) and redesigned the **company website** (Wix)
+        - id: taarcom-2
+          text: Automated **data lookups** and **report generation**, saving inside sales team **10+ hours/month**
+        - id: taarcom-3
+          text: Created a **commissions analysis program** to __query data upon request__, increasing **data leverage** for sales decisions
+    - id: id-tech
+      title: Online STEM Instructor
+      subtitle: ID Tech
+      start: 2022-05
+      end: 2022-06
+      bullets:
+        - id: id-tech-1
+          text: Tailored **online lesson plans** and taught K-12 students in __math__, __science__, and __programming__
+        - id: id-tech-2
+          text: Received **5-star reviews through all my lessons**
+    - id: chipotle
+      title: Cashier
+      subtitle: Chipotle
+      start: 2019-08
+      end: 2020-08
+      bullets:
+        - id: chipotle-1
+          text: Experience in a **high-efficiency restaurant** as burrito-roller, cashier, dish-washer and janitor
+        - id: chipotle-2
+          text: Learned to value __hard work__ and __teamwork__
+    - id: math-enrichment
+      title: Summer School Teacher's Assistant
+      subtitle: Math Enrichment
+      start: 2018-06
+      end: 2018-08
+      bullets:
+        - id: math-enrichment-1
+          text: "**Over 100 hours of volunteer service** teaching elementary __math__ & __English__"
+        - id: math-enrichment-2
+          text: Paid service for __morning and after-school care__
+  projects:
+    - id: portfolio-website
+      title: Portfolio Website
+      subtitle: React, Framer Motion
+      start: 2025-12
+      end: 2025-12
+      bullets:
+        - id: portfolio-website-1
+          text: Designed and deployed a **feature-rich user experience** with __React__ & __Framer Motion__
+        - id: portfolio-website-2
+          text: Crafted a repeatable, **responsive layout** to provide a __streamlined UI__ across all devices
+        - id: portfolio-website-3
+          text: "**Continuous Integration & Deployment (CI/CD)** with __Vercel__"
+    - id: minecraft-playground
+      title: Minecraft Playground
+      subtitle: React, Algorithms
+      start: 2025-11
+      end: 2025-12
+      bullets:
+        - id: minecraft-playground-1
+          text: Developed **procedural**, web-based tools for grid-circle, dome, and image generation
+        - id: minecraft-playground-2
+          text: Used **LAB-color conversions** and **algorithms** to translate images to Minecraft block-art
+        - id: minecraft-playground-3
+          text: Crafted a **responsive design** to have a __seamless UI__ across all devices
+    - id: event-task-manager
+      title: Event Task Manager
+      subtitle: PostgreSQL, Express, React, NodeJS
+      start: 2024-01
+      end: 2024-05
+      bullets:
+        - id: event-task-manager-1
+          text: Designed and deployed a **full-stack** __PostgreSQL__, __Express__, __React__, and __NodeJS__ system for the WPI Events Office
+        - id: event-task-manager-2
+          text: Improved **communication**, raised **awareness** of events, and increased **access** to resources
+    - id: ecotarium-app
+      title: EcoTarium Explorer Accessibility App
+      subtitle: React-Native, Omeka CRM
+      start: 2023-05
+      end: 2024-03
+      bullets:
+        - id: ecotarium-app-1
+          text: Developed a **React-Native mobile app** with __GPS navigation__, __speech-to-text__ and __screen-reader compatibility__
+        - id: ecotarium-app-2
+          text: Empowers **visually-impaired visitors** to __navigate safely__ and __experience the exhibits fully__
+        - id: ecotarium-app-3
+          text: Provides **all visitors** __engaging content__ and __live updates__ to encourage **repeat attendance**
+    - id: recruitment-research
+      title: New Recruitment Channels Research Project
+      start: 2022-10
+      end: 2022-12
+      bullets:
+        - id: recruitment-research-1
+          text: Conducted __surveys__, __interviews__, and __focus groups__ in Hangzhou, China to understand employment strategies for students
+        - id: recruitment-research-2
+          text: Uncovered **cultural networking strategies** to improve student __job-search success rates__
+  leadership:
+    - id: rowing
+      title: Team Member
+      subtitle: WPI Varsity Rowing
+      start: 2023-10
+      end: 2024-12
+      bullets:
+        - id: rowing-1
+          text: Walked on as a senior, demonstrating commitment to **hard work** and **perseverance**
+        - id: rowing-2
+          text: Developed __teamwork__ and __leadership skills__ through rigorous training and competition
+    - id: greek-life-vp
+      title: VP of Programming
+      subtitle: WPI Greek Life
+      start: 2023-01
+      end: 2023-04
+      bullets:
+        - id: greek-life-vp-1
+          text: Organized **large-scale events** for **1500+ Greek-life members**, fostering __engagement__ and __community__
+        - id: greek-life-vp-2
+          text: Managed __logistics__, __budgeting__, and __execution__ of **Greek Week**, a week-long event series
+    - id: sae-service-chair
+      title: Community Service Chairman
+      subtitle: Sigma Alpha Epsilon Fraternity
+      start: 2022-05
+      end: 2022-12
+      bullets:
+        - id: sae-service-chair-1
+          text: "**Established lasting relationships** with **two** national service organizations"
+        - id: sae-service-chair-2
+          text: Lead organizer of **two signature service events** with Be the Match and Sleep in Heavenly Peace
+    - id: baseball
+      title: Team Member
+      subtitle: WPI Varsity Baseball
+      start: 2020-09
+      end: 2021-05
+      bullets:
+        - id: baseball-1
+          text: Applied __teamwork__ and __discipline__ in a competitive athletic environment
+  event_planning:
+    - id: maui-fundraiser
+      title: Maui Strong Fundraiser
+      subtitle: Shaka + Sigma Alpha Epsilon Fraternity
+      start: 2023-08
+      end: 2023-09
+      bullets:
+        - id: maui-fundraiser-1
+          text: Co-organized a **campus-wide fundraising event** at WPI in response to Maui's disastrous 2023 Lahaina wildfires
+        - id: maui-fundraiser-2
+          text: "**Raised $2,300 over three days** selling homemade Hawaiian food to hungry WPI students"
+        - id: maui-fundraiser-3
+          text: Donated all proceeds to __Maui United Way__ for an **equitable rebuild in Lahaina**
+    - id: greek-week
+      title: Greek Week
+      subtitle: WPI Greek Life
+      start: 2022-12
+      end: 2023-04
+      bullets:
+        - id: greek-week-1
+          text: Co-organized a week of fun for **more than 1500 fraternity and sorority members**
+        - id: greek-week-2
+          text: "**Seven days of campus-wide events** with __philanthropy__, __community service__, and a __talent show__"
+    - id: be-the-match
+      title: Be the Match on the Quad
+      subtitle: Sigma Alpha Epsilon Fraternity
+      start: 2022-08
+      end: 2022-10
+      bullets:
+        - id: be-the-match-1
+          text: "**Lead organizer** of SAE's **signature service event** with food, music, and **over 100 volunteers**"
+        - id: be-the-match-2
+          text: "**Recruited over 500 potential stem-cell donors** for cancer patients in need"
+    - id: lancerhacks
+      title: LancerHacks
+      subtitle: Saint Francis High School Programming Club
+      start: 2019-10
+      end: 2020-03
+      bullets:
+        - id: lancerhacks-1
+          text: "**Co-organizer** of Saint Francis's **first 12-hour hackathon**"
+        - id: lancerhacks-2
+          text: Host to **over 200 attendees** and **50+ guest speakers** from Silicon Valley tech companies
+  awards:
+    - id: hanover-award
+      title: Bronze Graduate Qualifying Project Award & Team MVP
+      right: "2024"
+      lines:
+        - The Hanover Insurance Group
+    - id: wpi-scholarship
+      title: WPI Presidential Scholarship
+      right: "2020"
+      lines:
+        - Worcester Polytechnic Institute
+        - Recipient from 2020 to 2024
+    - id: ap-chinese-award
+      title: AP Chinese Student of the Year Award
+      right: "2020"
+      lines:
+        - Saint Francis High School
+    - id: schaffer-award
+      title: Br. Eamon Schaffer Service Award
+      right: "2018"
+      lines:
+        - Saint Francis High School
+        - Over 100 hours of community service in one year
+  publications:
+    - id: ecotarium-paper
+      title: "EcoTarium Explorer: Increasing Accessibility at the Worcester EcoTarium"
+      right: WPI, 2024
+      bullets:
+        - id: ecotarium-paper-1
+          text: Organized **key user studies** with __visually impaired participants__, converted results into **impactful code**
+        - id: ecotarium-paper-2
+          text: Developed **critical accessibility features**, __speech-to-text__, __screen-reader compatibility__, and __GPS navigation__
+    - id: recruitment-paper
+      title: "New Recruitment Channels: Exploration of College Student Employment in China"
+      right: WPI, 2022
+      bullets:
+        - id: recruitment-paper-1
+          text: Collected data from __surveys__, __focus groups__, and __interviews__ with **over 200** Chinese students and employers
+        - id: recruitment-paper-2
+          text: Used **factor analysis** and **multiple linear regression** to identify __key factors in networking success__
+  languages:
+    - id: mandarin
+      title: Mandarin Chinese | Advanced
+      right: 5+ Years
+      bullets:
+        - id: mandarin-1
+          text: Studied **5 years** of Mandarin Chinese between high school and college
+        - id: mandarin-2
+          text: Conducted an **international project** with students in Hangzhou, China
+        - id: mandarin-3
+          text: Received the **AP Chinese Student of the Year Award** in my senior year of high school

@@ -1,1 +1,6 @@
 *cache*
+node_modules
+.env
+data/runs/
+data/test-runs/
+data/*.db*

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zume</title>
+<style>
+  :root { --bg:#f6f6f4; --panel:#fff; --ink:#1a1a1a; --muted:#6b6b6b; --line:#e2e2de; --accent:#1f4fd8; --ok:#1a7f45; --warn:#b26a00; --bad:#c0262d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141414; --panel:#1d1d1d; --ink:#ececec; --muted:#9a9a9a; --line:#2e2e2e; --accent:#7ba0ff; --ok:#4cc27e; --warn:#e0a040; --bad:#ff6b6b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 -apple-system, system-ui, sans-serif; }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px; }
+  header h1 { margin:0; font-size:18px; } header span { color:var(--muted); }
+  main { display:grid; grid-template-columns: 340px 1fr 260px; gap:16px; padding:16px 20px; height:calc(100vh - 54px); }
+  @media (max-width: 1000px) { main { grid-template-columns:1fr; height:auto; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; display:flex; flex-direction:column; min-height:0; }
+  textarea { flex:1; min-height:240px; width:100%; resize:none; background:transparent; color:inherit; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; }
+  label.row { display:flex; gap:8px; align-items:center; margin:10px 0; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--ink); border:1px solid var(--line); font-weight:500; }
+  button:disabled { opacity:.5; cursor:default; }
+  .status { margin:0 0 10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); }
+  .pill.done { color:var(--ok); } .pill.needs_attention { color:var(--warn); } .pill.error { color:var(--bad); }
+  iframe { flex:1; width:100%; border:1px solid var(--line); border-radius:8px; background:#fff; min-height:600px; }
+  .empty { flex:1; display:grid; place-items:center; color:var(--muted); text-align:center; }
+  .spinner { width:14px; height:14px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; display:inline-block; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .warn { color:var(--warn); font-size:13px; margin:0 0 8px; } .err { color:var(--bad); white-space:pre-wrap; font-size:13px; }
+  input[type=search] { width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; font:inherit; margin-bottom:10px; }
+  ul { list-style:none; margin:0; padding:0; overflow:auto; }
+  li { padding:8px 6px; border-bottom:1px solid var(--line); cursor:pointer; border-radius:6px; }
+  li:hover, li.sel { background:var(--bg); } li small { color:var(--muted); display:block; }
+  li .x { float:right; color:var(--muted); border:0; background:none; padding:0 4px; font-weight:400; }
+</style>
+</head>
+<body>
+<header><h1>Zume</h1><span>Paste a job description, get a one-page resume.</span></header>
+<main>
+  <section class="panel">
+    <textarea id="jd" placeholder="Paste the job description here…"></textarea>
+    <label class="row"><input type="checkbox" id="summary" checked /> Include summary</label>
+    <button id="go">Generate</button>
+  </section>
+  <section class="panel" id="out"><div class="empty">Your resume will appear here.</div></section>
+  <section class="panel">
+    <input type="search" id="q" placeholder="Search history…" />
+    <ul id="history"></ul>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null, timer = null;
+
+async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error((await r.json().catch(()=>({}))).error || r.statusText); return r.json(); }
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+$("go").onclick = async () => {
+  const jd = $("jd").value.trim(); if (!jd) return;
+  $("go").disabled = true;
+  try { const { id } = await api("/api/runs", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ jd, includeSummary: $("summary").checked }) }); select(id); }
+  catch (e) { $("out").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  finally { $("go").disabled = false; }
+};
+
+function select(id) { current = id; clearTimeout(timer); poll(); loadHistory(); }
+
+const EMPTY = '<div class="empty">Your resume will appear here.</div>';
+function ensureShell() {
+  if (!$("st")) $("out").innerHTML = '<div id="st"></div><div id="view" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>';
+}
+
+async function poll() {
+  if (!current) return;
+  let r; try { r = await api(`/api/runs/${current}`); } catch (e) { $("out").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  ensureShell();
+  const title = r.company || r.position ? `${esc(r.position || "")} @ ${esc(r.company || "")}` : "New run";
+  let html = `<div class="status"><strong>${title}</strong>`;
+  if (r.status === "running") html += `<span class="spinner"></span><span>${esc(r.stage || "Working")}…</span>`;
+  else html += `<span class="pill ${r.status}">${r.status.replace("_", " ")}</span>`;
+  if (r.has_pdf) html += `<span style="flex:1"></span><button id="dl">Download PDF</button>`;
+  html += `</div>`;
+  for (const w of r.warnings || []) html += `<p class="warn">⚠ ${esc(w)}</p>`;
+  if (r.error) html += `<p class="err">${esc(r.error)}</p>`;
+  $("st").innerHTML = html;
+  const view = $("view");
+  if (r.has_pdf) { if (view.dataset.id !== r.id) { view.dataset.id = r.id; view.innerHTML = `<iframe src="/api/runs/${r.id}/pdf#toolbar=0&view=FitH"></iframe>`; } }
+  else { view.dataset.id = ""; view.innerHTML = r.status === "running" ? '<div class="empty">Working on it…</div>' : ""; }
+  const dl = $("dl"); if (dl) dl.onclick = () => (location.href = `/api/runs/${r.id}/pdf?download=1`);
+  if (r.status === "running") timer = setTimeout(poll, 1200);
+  loadHistory();
+}
+
+async function loadHistory() {
+  const rows = await api(`/api/runs?q=${encodeURIComponent($("q").value)}`);
+  $("history").innerHTML = rows.map((r) => `<li data-id="${r.id}" class="${r.id === current ? "sel" : ""}"><button class="x" data-del="${r.id}" title="Delete">✕</button>
+    <strong>${esc(r.company || (r.status === "running" ? "Running…" : "—"))}</strong><small>${esc(r.position || "")} · ${new Date(r.created_at).toLocaleDateString()} · ${r.status.replace("_"," ")}</small></li>`).join("") || `<li style="cursor:default">No runs yet.</li>`;
+}
+$("history").onclick = async (e) => {
+  const del = e.target.closest("[data-del]");
+  if (del) { e.stopPropagation(); if (confirm("Delete this run?")) { await api(`/api/runs/${del.dataset.del}`, { method:"DELETE" }); if (current === del.dataset.del) { current = null; $("out").innerHTML = EMPTY; } loadHistory(); } return; }
+  const li = e.target.closest("li[data-id]"); if (li) select(li.dataset.id);
+};
+$("q").oninput = loadHistory;
+loadHistory();
+</script>
+</body>
+</html>

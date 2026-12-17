@@ -49,11 +49,11 @@ Browser UI ──► Server (Bun + TypeScript)
 **Stack (my pick):**
 
 - **Bun + TypeScript** for the server and the UI. Bun is already installed and runs TS directly, with a built-in SQLite.
-- **Vite + React** (or plain HTML if it stays tiny) for the UI.
-- **Tectonic** as the LaTeX engine. It is a single binary with no TeX Live install. It is the only new dependency (`brew install tectonic`). The first compile downloads the needed packages; Helvetica comes from the `helvet` package.
+- **Plain HTML + vanilla JS** for the UI, served by Bun (no build step).
+- **Tectonic** as the LaTeX engine. It is a single binary with no TeX Live install. It is the only new dependency (`brew install tectonic`). The first compile downloads the needed packages (~2 min, one time). Tectonic is XeTeX-based and cannot use the `helvet` package's Type1 fonts, so the template uses `tgheros` (TeX Gyre Heros, a Helvetica clone) and disables hyphenation.
 - **Anthropic TypeScript SDK**, using tool use / JSON schema for structured output. The model ID comes from `ZUME_MODEL` in `.env`; the default is the cheapest current model (`claude-haiku-5-5`).
 - **YAML** for `cv.yaml`, validated with a Zod schema.
-- **`pdfjs-dist` or `mutool`** to measure the page count and the lowest ink position.
+- **`mupdf`** (WASM) to measure the page count and the lowest ink position.
 
 The Tectonic and font setup is the main technical risk. Step 1 of the build plan de-risks it.
 
@@ -130,8 +130,8 @@ Work in whole months over the **Experience** section.
 
 1. **Baseline coverage**: the union of all month-ranges across *all* experience entries in `cv.yaml`. Months with no job even in the full CV (for example Aug 2020 to May 2022, when you were in school) are unavoidable and ignored.
 2. **Selection coverage**: the union of the selected entries' ranges.
-3. **Violation**: any month that is in baseline coverage but not in selection coverage.
-4. **Allowed drop**: an entry may be omitted if other selected entries cover its entire span, which falls out of the check above.
+3. **Timeline window**: from the earliest *selected* job's start to the latest end date in the full CV. Older jobs can therefore be dropped off the tail (for example Chipotle for a software role), but dropping the current job, or a job in the middle that nothing else covers, is a gap.
+4. **Violation**: any month inside the window that is in baseline coverage but not in selection coverage.
 5. **On violation**: re-prompt the LLM with the specific uncovered month-ranges and the candidate entries that would cover them. Allow up to 3 retries.
 6. **If it still fails**: the code repairs deterministically by adding the shortest set of entries that closes the gap, since you said "IF POSSIBLE". Log a warning.
 
@@ -139,7 +139,7 @@ This applies to Experience only. Projects, leadership and events are not part of
 
 ## 8. Page-fit loop
 
-**Target:** exactly 1 page, with bottom whitespace ≤ 0.5 in. The page already has 0.5 in margins, so "full" means the last line of ink sits within ~0.5 in of the bottom margin.
+**Target:** exactly 1 page, with the last line of ink within 0.5 in of the bottom margin (`ZUME_MAX_SLACK_IN`). The page already has 0.5 in margins, so the total gap from the page edge is up to 1.0 in.
 
 1. Compile with Tectonic.
 2. Measure the page count and the lowest ink y-coordinate.
@@ -151,7 +151,7 @@ This applies to Experience only. Projects, leadership and events are not part of
 
 Cap the loop at 6 iterations. If it fails, output the closest one-page result and flag the run as `needs_attention`.
 
-Spacing tweaks (`\itemVerticalSpacing`, section spacing) are allowed only within a small bounded range, so the style stays recognizable.
+Spacing tweaks are limited to `\itemVerticalSpacing`, bounded to 5 to 12 pt (default 8), so the style stays recognizable. The loop uses it to absorb leftover slack after trimming, and to avoid trimming when tightening alone makes the content fit.
 
 ## 9. History
 
