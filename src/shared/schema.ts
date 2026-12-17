@@ -19,6 +19,8 @@ export type PlainEntry = z.infer<typeof PlainEntry>;
 
 export const Education = z.object({
   id: z.string(), institution: z.string(), degree: z.string().optional(), graduated: z.string(), location: z.string(),
+  /** high_school entries are never rendered when a college entry exists. */
+  level: z.enum(["college", "high_school"]).default("college"),
   gpa: z.string().optional(), courses_pool: z.array(z.string()).optional(), detail_line: z.string().optional(),
 });
 export type Education = z.infer<typeof Education>;

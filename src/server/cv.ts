@@ -22,3 +22,9 @@ export function indexCV(cv: CV) {
   return { entries, bullets, profile };
 }
 export type CVIndex = ReturnType<typeof indexCV>;
+
+/** Education entries that may appear on a resume: high school is dropped whenever a college entry exists. */
+export function visibleEducation(cv: CV) {
+  const college = cv.education.filter((e) => e.level !== "high_school");
+  return college.length ? college : cv.education;
+}

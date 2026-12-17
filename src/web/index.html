@@ -21,6 +21,7 @@
   button:disabled { opacity:.5; cursor:default; }
   .status { margin:0 0 10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .pill { font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); }
+  .el { color:var(--muted); font-variant-numeric:tabular-nums; }
   .pill.done { color:var(--ok); } .pill.needs_attention { color:var(--warn); } .pill.error { color:var(--bad); }
   iframe { flex:1; width:100%; border:1px solid var(--line); border-radius:8px; background:#fff; min-height:600px; }
   .empty { flex:1; display:grid; place-items:center; color:var(--muted); text-align:center; }
@@ -65,6 +66,14 @@ $("go").onclick = async () => {
 
 function select(id) { current = id; clearTimeout(timer); poll(); loadHistory(); }
 
+function fmtElapsed(ms) { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; }
+function tickElapsed() {
+  document.querySelectorAll(".el").forEach((el) => {
+    const start = Date.parse(el.dataset.start), end = el.dataset.end ? Date.parse(el.dataset.end) : Date.now();
+    if (!Number.isNaN(start) && !Number.isNaN(end)) el.textContent = fmtElapsed(end - start);
+  });
+}
+setInterval(tickElapsed, 1000);
 const EMPTY = '<div class="empty">Your resume will appear here.</div>';
 function ensureShell() {
   if (!$("st")) $("out").innerHTML = '<div id="st"></div><div id="view" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>';
@@ -76,13 +85,13 @@ async function poll() {
   ensureShell();
   const title = r.company || r.position ? `${esc(r.position || "")} @ ${esc(r.company || "")}` : "New run";
   let html = `<div class="status"><strong>${title}</strong>`;
-  if (r.status === "running") html += `<span class="spinner"></span><span>${esc(r.stage || "Working")}…</span>`;
-  else html += `<span class="pill ${r.status}">${r.status.replace("_", " ")}</span>`;
+  if (r.status === "running") html += `<span class="spinner"></span><span>${esc(r.stage || "Working")}…</span><span class="el" data-start="${r.created_at}"></span>`;
+  else html += `<span class="pill ${r.status}">${r.status.replace("_", " ")}</span>${r.finished_at ? `<span class="el" data-start="${r.created_at}" data-end="${r.finished_at}"></span>` : ""}`;
   if (r.has_pdf) html += `<span style="flex:1"></span><button id="dl">Download PDF</button>`;
   html += `</div>`;
   for (const w of r.warnings || []) html += `<p class="warn">⚠ ${esc(w)}</p>`;
   if (r.error) html += `<p class="err">${esc(r.error)}</p>`;
-  $("st").innerHTML = html;
+  $("st").innerHTML = html; tickElapsed();
   const view = $("view");
   if (r.has_pdf) { if (view.dataset.id !== r.id) { view.dataset.id = r.id; view.innerHTML = `<iframe src="/api/runs/${r.id}/pdf#toolbar=0&view=FitH"></iframe>`; } }
   else { view.dataset.id = ""; view.innerHTML = r.status === "running" ? '<div class="empty">Working on it…</div>' : ""; }

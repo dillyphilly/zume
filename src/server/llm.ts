@@ -2,6 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { Plan, type CV } from "../shared/schema";
 import { fullPlan } from "./render";
+import { visibleEducation } from "./cv";
+import { limits } from "./config";
 
 export interface PlanRequest {
   jd: string;
@@ -9,6 +11,8 @@ export interface PlanRequest {
   cv: CV;
   /** Present on retries: the previous plan and what was wrong with it. */
   feedback?: { plan: Plan; notes: string[] };
+  /** Aborts the call (used for the per-run deadline). */
+  signal?: AbortSignal;
 }
 export interface LLM { model: string; plan(req: PlanRequest): Promise<Plan> }
 
@@ -21,7 +25,7 @@ HARD RULES (a program validates these and will reject violations):
 2. Every bullet you write needs source_ids: the ids of the original bullets (from the SAME entry) it is derived from.
 3. Dates, titles and organizations are locked: you only choose entry ids. Do not mention dates in bullets.
 4. Skills: items must come verbatim from skills_pool. You may regroup, rename categories, reorder and drop items.
-5. Education: include every education id. You may hide the GPA (show_gpa=false), choose/reorder a subset of courses_pool, and trim detail_line to a subset of its original comma-separated items (or null). Never change a GPA or add a course.
+5. Education: include every education id listed (high school is handled by the system; ignore it). You may hide the GPA (show_gpa=false), choose/reorder a subset of courses_pool, and trim detail_line to a subset of its original comma-separated items (or null). Never change a GPA or add a course.
 6. Experience gap rule: don't leave holes in the employment timeline. You may drop an experience entry only if the other included entries cover every month of it. Older jobs may be dropped from the tail of the timeline. The most recent job must stay.
 7. Bullet markup: only **bold** (key metrics and JD-relevant keywords), __underline__ (key skills/technologies), *italic*. No LaTeX, no bullets symbols, no line breaks.
 8. Optional sections (projects, leadership, event_planning, awards, publications, languages) are included only when relevant to this JD: an empty array omits the section. Experience, skills and education are always required.
@@ -39,18 +43,25 @@ function cvForPrompt(cv: CV) {
   const s = cv.sections;
   return {
     profile_facts: cv.profile.facts.map((f, i) => ({ id: `profile-${i + 1}`, text: f })),
-    education: cv.education,
+    education: visibleEducation(cv),
     skills_pool: cv.skills_pool.categories,
     experience: dated(s.experience), projects: dated(s.projects), leadership: dated(s.leadership), event_planning: dated(s.event_planning),
     awards: plain(s.awards), publications: plain(s.publications), languages: plain(s.languages),
   };
 }
 
+export interface AnthropicOpts { baseURL?: string; timeoutS?: number; retries?: number }
+
 export class AnthropicLLM implements LLM {
   private client: Anthropic;
-  constructor(public model = process.env.ZUME_MODEL || DEFAULT_MODEL, apiKey = process.env.ANTHROPIC_API_KEY) {
+  private timeoutS: number;
+  private retries: number;
+  constructor(public model = process.env.ZUME_MODEL || DEFAULT_MODEL, apiKey = process.env.ANTHROPIC_API_KEY, opts: AnthropicOpts = {}) {
     if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set (put it in .env)");
-    this.client = new Anthropic({ apiKey });
+    this.timeoutS = opts.timeoutS ?? limits.llmTimeoutS();
+    this.retries = opts.retries ?? limits.llmRetries();
+    // The SDK retries timeouts, connection errors, 429 and 5xx up to maxRetries.
+    this.client = new Anthropic({ apiKey, baseURL: opts.baseURL, timeout: this.timeoutS * 1000, maxRetries: this.retries });
   }
   async plan(req: PlanRequest): Promise<Plan> {
     let user = `include_summary: ${req.includeSummary}\n\n<job_description>\n${req.jd}\n</job_description>\n\n<cv_data>\n${JSON.stringify(cvForPrompt(req.cv))}\n</cv_data>`;
@@ -63,6 +74,11 @@ export class AnthropicLLM implements LLM {
       tools: [{ name: "submit_plan", description: "Submit the tailored resume plan.", input_schema: schema }],
       tool_choice: { type: "tool", name: "submit_plan" },
       messages: [{ role: "user", content }],
+    }, { signal: req.signal }).catch((e) => {
+      if (req.signal?.aborted) throw req.signal.reason ?? e;
+      if (e instanceof Anthropic.APIConnectionTimeoutError)
+        throw new Error(`Model call timed out after ${this.timeoutS}s${this.retries ? ` (retried ${this.retries}x)` : ""}`);
+      throw e;
     });
     const parse = (res: Awaited<ReturnType<typeof call>>) => {
       const block = res.content.find((b) => b.type === "tool_use");

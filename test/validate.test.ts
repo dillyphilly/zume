@@ -50,3 +50,12 @@ test("plan parsing tolerates entries with no bullets field (awards)", async () =
   const parsed = Plan.parse(plan);
   expect(parsed.awards[0]!.bullets).toEqual([]);
 });
+
+test("high school is dropped when a college entry exists (and kept if it is the only one)", async () => {
+  const { visibleEducation } = await import("../src/server/cv");
+  expect(cv.education.some((e) => e.level === "high_school")).toBe(true);
+  expect(visibleEducation(cv).map((e) => e.id)).toEqual(["wpi"]);
+  expect(sanitizePlan(cv, fullPlan(cv), false).education.map((e) => e.id)).toEqual(["wpi"]);
+  const hsOnly = { ...cv, education: cv.education.filter((e) => e.level === "high_school") };
+  expect(visibleEducation(hsOnly).map((e) => e.id)).toEqual(["saint-francis"]);
+});

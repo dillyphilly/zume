@@ -10,9 +10,10 @@ export const MAX_SLACK_IN = Number(process.env.ZUME_MAX_SLACK_IN ?? 0.5);
 export const SPACE_MIN = 5, SPACE_MAX = 12, SPACE_DEFAULT = 8;
 
 export interface FitState { plan: Plan; itemSpace: number; m: Measure; pdf: string }
-export interface FitCtx { cv: CV; dir: string; date: string; log?: (s: string) => void }
+export interface FitCtx { cv: CV; dir: string; date: string; log?: (s: string) => void; signal?: AbortSignal }
 
 async function build(ctx: FitCtx, plan: Plan, itemSpace: number): Promise<FitState> {
+  ctx.signal?.throwIfAborted();
   const pdf = await compileTeX(ctx.dir, renderTeX(ctx.cv, plan, { itemSpace, date: ctx.date }));
   return { plan, itemSpace, m: measurePDF(pdf), pdf };
 }

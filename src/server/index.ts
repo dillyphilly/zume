@@ -3,6 +3,7 @@ import { loadCV, ROOT } from "./cv";
 import { makeLLM } from "./llm";
 import { runPipeline } from "./pipeline";
 import { runs } from "./db";
+import { limits } from "./config";
 import index from "../web/index.html";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -13,18 +14,25 @@ const yymmdd = (d = new Date()) => `${String(d.getFullYear()).slice(2)}.${String
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
 
 async function execute(id: string, jd: string, includeSummary: boolean) {
+  const runS = limits.runTimeoutS();
+  const ac = new AbortController();
+  const timer = runS > 0 ? setTimeout(() => ac.abort(new Error(`Run exceeded the ${runS}s limit`)), runS * 1000) : null;
+  const finished_at = () => new Date().toISOString();
   try {
     const cv = loadCV(); // re-read each run so cv.yaml edits apply without restart
     const llm = makeLLM();
     runs.update(id, { model: llm.model });
-    const r = await runPipeline({ cv, llm, jd, includeSummary, dir: `${ROOT}data/runs/${id}`, date: yymmdd() }, (stage) => runs.update(id, { stage }));
+    const r = await runPipeline({ cv, llm, jd, includeSummary, dir: `${ROOT}data/runs/${id}`, date: yymmdd(), signal: ac.signal }, (stage) => runs.update(id, { stage }));
     runs.update(id, {
       status: r.needsAttention ? "needs_attention" : "done", stage: "Done", iterations: r.iterations, pdf_path: r.pdf,
       company: r.plan.company, position: r.plan.position, plan_json: JSON.stringify(r.plan), warnings_json: JSON.stringify(r.warnings),
+      finished_at: finished_at(),
     });
   } catch (e: any) {
     console.error(`run ${id} failed:`, e);
-    runs.update(id, { status: "error", stage: "Failed", error: String(e?.message ?? e) });
+    runs.update(id, { status: "error", stage: "Failed", error: String(e?.message ?? e), finished_at: finished_at() });
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

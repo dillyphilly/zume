@@ -9,10 +9,12 @@ DB.run(`CREATE TABLE IF NOT EXISTS runs (
   include_summary INTEGER NOT NULL, model TEXT, status TEXT NOT NULL, stage TEXT, iterations INTEGER DEFAULT 0,
   pdf_path TEXT, plan_json TEXT, warnings_json TEXT, error TEXT)`);
 
+if (!(DB.query("PRAGMA table_info(runs)").all() as { name: string }[]).some((c) => c.name === "finished_at")) DB.run("ALTER TABLE runs ADD COLUMN finished_at TEXT");
+
 export interface RunRow {
   id: string; created_at: string; company: string | null; position: string | null; jd_text: string; include_summary: number;
   model: string | null; status: "running" | "done" | "needs_attention" | "error"; stage: string | null; iterations: number;
-  pdf_path: string | null; plan_json: string | null; warnings_json: string | null; error: string | null;
+  pdf_path: string | null; plan_json: string | null; warnings_json: string | null; error: string | null; finished_at: string | null;
 }
 
 export const runs = {
@@ -25,11 +27,11 @@ export const runs = {
   },
   get: (id: string) => DB.query("SELECT * FROM runs WHERE id = ?").get(id) as RunRow | null,
   list: (q?: string) => {
-    const base = "SELECT id, created_at, company, position, status, stage, iterations, include_summary, model FROM runs";
+    const base = "SELECT id, created_at, finished_at, company, position, status, stage, iterations, include_summary, model FROM runs";
     return (q ? DB.query(`${base} WHERE company LIKE ?1 OR position LIKE ?1 ORDER BY created_at DESC`).all(`%${q}%`)
       : DB.query(`${base} ORDER BY created_at DESC`).all()) as Partial<RunRow>[];
   },
   delete: (id: string) => DB.run("DELETE FROM runs WHERE id = ?", [id]),
   // A server restart orphans in-flight runs; mark them so the UI doesn't spin forever.
-  failOrphans: () => DB.run("UPDATE runs SET status='error', error='Interrupted by server restart' WHERE status='running'"),
+  failOrphans: () => DB.run("UPDATE runs SET status='error', error='Interrupted by server restart', finished_at=datetime('now') WHERE status='running'"),
 };

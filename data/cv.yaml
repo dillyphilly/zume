@@ -34,6 +34,7 @@ education:
       - Marketing Analytics (Grad)
       - Business Intelligence (Grad)
   - id: saint-francis
+    level: high_school
     institution: Saint Francis High School
     gpa: 4.2/4.0
     graduated: "2020"

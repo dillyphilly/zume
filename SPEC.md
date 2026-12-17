@@ -86,7 +86,7 @@ sections:
 
 **Section policy.** Contact, education, skills and experience are always rendered. Every other section (summary, projects, leadership, event planning, awards, publications, languages) is included or dropped by the LLM based on JD relevance and available space.
 
-**Education editing rules.** Institution, degree, graduation date and location are locked and always present. The LLM may omit the GPA (but never alter it), choose and reorder a subset of `courses_pool` (never add a course), and trim or omit the secondary detail line. Education stays near the top, as in the current CV.
+**Education editing rules.** Institution, degree, graduation date and location are locked and always present. The LLM may omit the GPA (but never alter it), choose and reorder a subset of `courses_pool` (never add a course), and trim or omit the secondary detail line. High-school entries (`level: high_school` in `cv.yaml`) are never rendered while a college entry exists; this is a fixed code rule, not a model decision, and they are also hidden from the model's prompt. Education stays near the top, as in the current CV.
 
 **Inline markup in bullets:** `**bold**` and `__underline__`, matching your current style. The renderer converts these to `\textbf{}` / `\underline{}` and escapes LaTeX special characters (`& % $ # _ ~ ^`). The LLM writes in this mini-markup and never writes raw LaTeX.
 
@@ -153,12 +153,14 @@ Cap the loop at 6 iterations. If it fails, output the closest one-page result an
 
 Spacing tweaks are limited to `\itemVerticalSpacing`, bounded to 5 to 12 pt (default 8), so the style stays recognizable. The loop uses it to absorb leftover slack after trimming, and to avoid trimming when tightening alone makes the content fit.
 
+**Time limits (env-configurable).** Each model call has a 20 s timeout (`ZUME_LLM_TIMEOUT_S`) with one retry (`ZUME_LLM_RETRIES`). The whole run has a 60 s deadline (`ZUME_RUN_TIMEOUT_S`); when it passes, the in-flight model call is aborted, the fit loop stops between compiles, and the run is marked `error` with "Run exceeded the 60s limit". The UI shows elapsed time next to the stage and the final duration afterwards.
+
 ## 9. History
 
 SQLite (`data/zume.db`) plus `data/runs/<id>/`.
 
 ```
-runs(id, created_at, company, position, jd_text, include_summary, model, status, iterations, pdf_path, plan_json)
+runs(id, created_at, finished_at, company, position, jd_text, include_summary, model, status, iterations, pdf_path, plan_json)
 ```
 
 The UI lists runs newest first, with a search box over company and position. Each run has Open, Download and Delete actions. `plan_json` stores the selection and rewritten bullets, which is useful for debugging and for "regenerate".

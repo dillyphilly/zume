@@ -19,6 +19,11 @@ Try it without an API key: `ZUME_MOCK_LLM=1 bun start`.
 Edit it and the next run picks it up; no restart needed. Dates in it are locked: the model chooses which entries to include,
 never what their dates are.
 
+## Time limits
+
+Each model call times out after 20s and is retried once; a whole run is cut off after 60s and marked failed with a clear error.
+Set `ZUME_LLM_TIMEOUT_S`, `ZUME_LLM_RETRIES` and `ZUME_RUN_TIMEOUT_S` in `.env` to change them. The UI shows elapsed time next to the stage.
+
 ## Commands
 
 ```bash

@@ -1,4 +1,4 @@
-import { indexCV } from "./cv";
+import { indexCV, visibleEducation } from "./cv";
 import { findGaps, repairGaps, candidatesFor } from "./gaps";
 import { stripMarkup } from "./markup";
 import { ALL_SECTIONS, type CV, type Plan, type PlanEntry, type SectionKey } from "../shared/schema";
@@ -51,8 +51,8 @@ export function sanitizePlan(cv: CV, plan: Plan, includeSummary: boolean): Plan 
     }
   }
   if (!includeSummary || !p.summary?.text.trim()) p.summary = null;
-  // education: every CV education entry exactly once, editable fields constrained to the originals
-  p.education = cv.education.map((e) => {
+  // education: every visible CV education entry exactly once (high school is excluded when a college entry exists), editable fields constrained to the originals
+  p.education = visibleEducation(cv).map((e) => {
     const pe = p.education.find((x) => x.id === e.id);
     const pool = e.courses_pool ?? [];
     const courses = [...new Set((pe?.courses ?? pool).filter((c) => pool.includes(c)))];

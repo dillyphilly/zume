@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { ROOT } from "./cv";
+import { ROOT, visibleEducation } from "./cv";
 import { markupToTeX as m, escapeTeX } from "./markup";
 import { sortByRecency } from "./dates";
 import type { CV, Plan, PlanEntry, SectionKey } from "../shared/schema";
@@ -112,7 +112,7 @@ export function fullPlan(cv: CV, over: Partial<Plan> = {}): Plan {
     }));
   return {
     position: "Position", company: "Company", summary: null,
-    education: cv.education.map((e) => ({ id: e.id, show_gpa: !!e.gpa, courses: e.courses_pool ?? [], detail_line: e.detail_line ?? null })),
+    education: visibleEducation(cv).map((e) => ({ id: e.id, show_gpa: !!e.gpa, courses: e.courses_pool ?? [], detail_line: e.detail_line ?? null })),
     skills: cv.skills_pool.categories.map((c) => ({ name: c.name, items: [...c.items] })),
     experience: entries("experience"), projects: entries("projects"), leadership: entries("leadership"),
     event_planning: entries("event_planning"), awards: entries("awards"), publications: entries("publications"),
