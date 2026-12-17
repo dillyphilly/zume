@@ -8,20 +8,23 @@ export interface Issue { kind: "schema" | "truth" | "gap"; message: string; wher
 const norm = (s: string) => s.toLowerCase().replace(/[’']/g, "'");
 const numsOf = (s: string) => new Set((s.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "")));
 
-/** Technical / proper-noun-looking tokens: CamelCase, ACRONYMS, tokens with + # digits, or capitalised words mid-sentence. */
+/** Technical / proper-noun-looking tokens: CamelCase, ACRONYMS, tokens with + # digits, or capitalised words mid-sentence.
+ *  Slash-joined tokens ("Vue/React", "CI/CD") are checked part by part. */
 export function termsOf(text: string): string[] {
   const toks = stripMarkup(text).split(/\s+/).filter(Boolean);
   const out: string[] = [];
   toks.forEach((raw, i) => {
-    const t = raw.replace(/^[("'“]+|[)"'”.,;:!?]+$/g, "").replace(/'s$/, "");
-    if (!/[A-Za-z]/.test(t) || t.length < 2) return;
+    const whole = raw.replace(/^[("'“]+|[)"'”.,;:!?]+$/g, "").replace(/'s$/, "");
     const prev = toks[i - 1] ?? "";
     const sentenceStart = i === 0 || /[.;:!?]$/.test(prev);
-    const camel = /[a-z][A-Z]/.test(t);
-    const acronym = /^[A-Z0-9][A-Z0-9+#.\/&-]+$/.test(t) && /[A-Z]{2}/.test(t);
-    const symbol = /[+#]/.test(t) && /[A-Za-z]/.test(t);
-    const proper = /^[A-Z][a-z]/.test(t) && !sentenceStart;
-    if (camel || acronym || symbol || proper) out.push(t);
+    whole.split("/").forEach((t, k) => {
+      if (!/[A-Za-z]/.test(t) || t.length < 2) return;
+      const camel = /[a-z][A-Z]/.test(t);
+      const acronym = /^[A-Z0-9][A-Z0-9+#.&-]+$/.test(t) && /[A-Z]{2}/.test(t);
+      const symbol = /[+#]/.test(t) && /[A-Za-z]/.test(t);
+      const proper = /^[A-Z][a-z]/.test(t) && !(sentenceStart && k === 0);
+      if (camel || acronym || symbol || proper) out.push(t);
+    });
   });
   return out;
 }
@@ -34,6 +37,19 @@ export function unsupported(text: string, corpusParts: string[]): string[] {
   for (const n of numsOf(stripMarkup(text))) if (!cn.has(n)) bad.push(n);
   for (const t of termsOf(text)) if (!corpus.includes(norm(t))) bad.push(t);
   return [...new Set(bad)];
+}
+
+/** Everything a summary may truthfully mention: profile facts, cited bullets, the candidate's own employer / project /
+ *  school names, and the target company and position (naming the employer you are applying to is not a claim). */
+export function summaryCorpus(cv: CV, plan: Pick<Plan, "summary" | "company" | "position">): string[] {
+  const idx = indexCV(cv);
+  const names = ALL_SECTIONS.flatMap((k) => (cv.sections[k] as any[]).flatMap((e) => [e.title, e.subtitle ?? ""]));
+  return [
+    ...cv.profile.facts, ...names,
+    ...(plan.summary?.source_ids ?? []).map((s) => idx.bullets.get(s)?.text ?? idx.profile.get(s) ?? ""),
+    ...cv.education.map((e) => `${e.institution} ${e.degree ?? ""} ${e.graduated}`),
+    plan.company, plan.position,
+  ];
 }
 
 /** Deterministic clean-up of things that need no LLM: unknown ids, duplicates, forbidden fields. */
@@ -88,10 +104,8 @@ export function validatePlan(cv: CV, plan: Plan, includeSummary: boolean): Issue
     }
   }
   if (plan.summary) {
-    const used = plan.summary.source_ids;
-    const corpus = [...cv.profile.facts, ...used.map((s) => idx.bullets.get(s)?.text ?? idx.profile.get(s) ?? ""), ...cv.education.map((e) => `${e.institution} ${e.degree ?? ""} ${e.graduated}`)];
-    const bad = unsupported(plan.summary.text, corpus);
-    if (bad.length) issues.push({ kind: "truth", where: "summary", message: `Summary contains claims not supported by profile facts or the cited bullets: ${bad.join(", ")}.` });
+    const bad = unsupported(plan.summary.text, summaryCorpus(cv, plan));
+    if (bad.length) issues.push({ kind: "truth", where: "summary", message: `Summary contains claims not supported by profile facts, the cited bullets or the candidate's employer names: ${bad.join(", ")}. Remove or rephrase them.` });
   }
   const gaps = findGaps(cv.sections.experience, plan.experience.map((e) => e.id));
   if (gaps.length) {
@@ -118,9 +132,21 @@ export function fallbackRepair(cv: CV, plan: Plan, includeSummary: boolean): { p
         pe.bullets = entry.bullets.slice(0, 2).map((b: any, i: number) => ({ text: b.text, source_ids: [b.id], priority: 5 + i }));
     }
   }
-  if (p.summary) {
-    const corpus = [...cv.profile.facts, ...p.summary.source_ids.map((s) => idx.bullets.get(s)?.text ?? ""), ...cv.education.map((e) => `${e.institution} ${e.degree ?? ""} ${e.graduated}`)];
-    if (unsupported(p.summary.text, corpus).length) { p.summary = null; warnings.push("Dropped summary (unsupported claims)."); }
+  if (includeSummary) {
+    const corpus = summaryCorpus(cv, p);
+    const text = p.summary?.text ?? "";
+    if (!text || unsupported(text, corpus).length) {
+      // Keep only the sentences that are fully supported; if none survive, build one from the profile facts.
+      const kept = text.split(/(?<=[.!?])\s+/).filter((sent) => sent.trim() && !unsupported(sent, corpus).length);
+      if (kept.length) {
+        p.summary = { text: kept.join(" "), source_ids: p.summary!.source_ids };
+        warnings.push("Summary trimmed: removed sentence(s) with unsupported claims.");
+      } else {
+        const facts = cv.profile.facts.slice(0, 3).map((f) => f.replace(/\.$/, ""));
+        p.summary = { text: facts.slice(0, 2).join(". ") + ".", source_ids: ["profile-1", "profile-2"] };
+        warnings.push("Summary written from profile facts (the model's draft had unsupported claims).");
+      }
+    }
   }
   if (!p.experience.length) p.experience = cv.sections.experience.slice(0, 3).map((e, i) => ({ id: e.id, priority: 3 + i, bullets: e.bullets.map((b, j) => ({ text: b.text, source_ids: [b.id], priority: 3 + j })) }));
   const fixedIds = repairGaps(cv.sections.experience, p.experience.map((e) => e.id));
@@ -129,7 +155,6 @@ export function fallbackRepair(cv: CV, plan: Plan, includeSummary: boolean): { p
     p.experience.push({ id, priority: 6, bullets: e.bullets.slice(0, 2).map((b, j) => ({ text: b.text, source_ids: [b.id], priority: 5 + j })) });
     warnings.push(`Added ${id} to close an employment gap.`);
   }
-  if (includeSummary && !p.summary) warnings.push("Summary requested but could not be produced.");
   return { plan: p, warnings };
 }
 export type { PlanEntry, SectionKey };

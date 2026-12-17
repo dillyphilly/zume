@@ -59,3 +59,32 @@ test("high school is dropped when a college entry exists (and kept if it is the 
   const hsOnly = { ...cv, education: cv.education.filter((e) => e.level === "high_school") };
   expect(visibleEducation(hsOnly).map((e) => e.id)).toEqual(["saint-francis"]);
 });
+
+test("slash-joined tech tokens are checked part by part", async () => {
+  const { termsOf } = await import("../src/server/validate");
+  expect(termsOf("Builds Vue/React apps with CI/CD").sort()).toEqual(["CD", "CI", "React", "Vue"].sort());
+  expect(unsupported("Built Vue/React apps", ["Built **React** app", "Led Vue/JS work"])).toEqual([]);
+  expect(unsupported("Built Svelte/React apps", ["Built **React** app"])).toEqual(["Svelte"]);
+});
+
+test("summary may name the candidate's employers and the target company, but not invent others", () => {
+  const base = { company: "Upgraid", position: "Forward-Deployed Engineer" };
+  const mk = (text: string) => sanitizePlan(cv, fullPlan(cv, { ...base, summary: { text, source_ids: ["profile-1"] } }), true);
+  const ok = mk("Software engineer who shipped client-facing AI tools at Socotec and Wingbrace, eager to join Upgraid as a Forward-Deployed Engineer.");
+  expect(validatePlan(cv, ok, true).filter((i) => i.where === "summary")).toEqual([]);
+  const bad = mk("Software engineer who led teams at Google.");
+  expect(validatePlan(cv, bad, true).some((i) => i.where === "summary" && i.message.includes("Google"))).toBe(true);
+});
+
+test("fallback never drops a requested summary: trims bad sentences, or rebuilds from profile facts", () => {
+  const withSummary = (text: string) => sanitizePlan(cv, fullPlan(cv, { company: "Acme", summary: { text, source_ids: ["profile-1"] } }), true);
+  const mixed = fallbackRepair(cv, withSummary("Software engineer with an M.S. in Data Science. Led 40 engineers at Google."), true);
+  expect(mixed.plan.summary?.text).toBe("Software engineer with an M.S. in Data Science.");
+  expect(mixed.warnings.join()).toContain("Summary trimmed");
+  const allBad = fallbackRepair(cv, withSummary("Led 40 engineers at Google."), true);
+  expect(allBad.plan.summary?.text.length).toBeGreaterThan(20);
+  expect(unsupported(allBad.plan.summary!.text, cv.profile.facts)).toEqual([]);
+  expect(allBad.warnings.join()).toContain("written from profile facts");
+  const none = fallbackRepair(cv, sanitizePlan(cv, fullPlan(cv, { summary: null }), true), true);
+  expect(none.plan.summary).not.toBeNull();
+});
