@@ -22,7 +22,7 @@ export const DEFAULT_MODEL = "claude-haiku-5-5";
 const SYSTEM = `You tailor a one-page resume to a job description (JD). You do NOT write free-form text: you return a structured plan by calling submit_plan, selecting and rewriting content from the candidate's CV data.
 
 HARD RULES (a program validates these and will reject violations):
-1. NEVER invent facts. Every number, tool, technology, employer, award and outcome in your output must already appear in the source bullets you cite. You may reframe, reorder, shorten, merge and rephrase; you may not add new claims, numbers, tools or results. Keep numbers exactly as written (e.g. "4 minutes to 0.2 seconds", "5M+").
+1. NEVER invent facts. Every number, tool, technology, employer, award and outcome in your output must already appear in the source bullets you cite or in that entry's skills list. You may reframe, reorder, shorten, merge and rephrase; you may not add new claims, numbers, tools or results. Keep numbers exactly as written (e.g. "4 minutes to 0.2 seconds", "5M+").
 2. Every bullet you write needs source_ids: the ids of the original bullets (from the SAME entry) it is derived from.
 3. Dates, titles and organizations are locked: you only choose entry ids. Do not mention dates in bullets.
 4. Skills: items must come verbatim from skills_pool. You may regroup, rename categories, reorder and drop items.
@@ -39,13 +39,13 @@ SUMMARY: if include_summary is true, write 2-3 sentences (max ~55 words) tailore
 
 function cvForPrompt(cv: CV) {
   const bul = (bs?: { id: string; text: string }[]) => bs?.map((b) => ({ id: b.id, text: b.text }));
-  const dated = (es: any[]) => es.map((e) => ({ id: e.id, title: e.title, subtitle: e.subtitle, start: e.start, end: e.end, bullets: bul(e.bullets) }));
+  const dated = (es: any[]) => es.map((e) => ({ id: e.id, title: e.title, subtitle: e.subtitle, skills: e.skills, start: e.start, end: e.end, bullets: bul(e.bullets) }));
   const plain = (es: any[]) => es.map((e) => ({ id: e.id, title: e.title, lines: e.lines, bullets: bul(e.bullets) }));
   const s = cv.sections;
   return {
     profile_facts: profileFacts(cv.profile).map((f, i) => ({ id: `profile-${i + 1}`, text: f })),
     education: visibleEducation(cv),
-    skills_pool: cv.skills_pool.categories,
+    skills_pool: cv.skills_pool.categories.map((c) => ({ name: c.name, items: c.items })),
     ...Object.fromEntries(DATED_SECTIONS.map((k) => [k, dated(s[k])])),
     ...Object.fromEntries(PLAIN_SECTIONS.map((k) => [k, plain(s[k])])),
   };

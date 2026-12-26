@@ -2,7 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import * as mupdf from "mupdf";
-import { ALL_SECTIONS, DATED_SECTIONS, type CV, EDUCATION_LEVELS } from "../shared/schema";
+import { ALL_SECTIONS, DATED_SECTIONS, type CV, EDUCATION_LEVELS, upgradeSections } from "../shared/schema";
 import { normalizeCV, type Problem } from "../shared/cv-check";
 import { unsupported } from "./validate";
 import { DEFAULT_MODEL } from "./llm";
@@ -127,10 +127,11 @@ export function toDraft(x: Extracted): any {
   const bl = (bs: string[]) => bs.map((text) => ({ text }));
   const sections: Record<string, unknown[]> = {};
   for (const key of ALL_SECTIONS) sections[key] = (x[key] as any[]).map((e) => ({ ...e, bullets: bl(e.bullets) }));
-  return normalizeCV({
+  // The model reads a project's tools as its subtitle; upgrading turns them into skills.
+  return normalizeCV(upgradeSections({
     contact: x.contact, education: x.education, profile: { facts: x.profile_facts },
     skills_pool: { categories: x.skills }, sections,
-  });
+  }));
 }
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];

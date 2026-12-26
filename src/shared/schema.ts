@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { addSkills, splitSkills } from "./skills";
 
 // ---------- The CV (stored as immutable versions; data/cv.yaml seeds the first) ----------
 /** `prompt` is the id of the guided question the bullet answers (shared/guides.ts), if it was written as an answer. */
@@ -9,6 +10,8 @@ const YM = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 export const DatedEntry = z.object({
   id: z.string(), title: z.string(), subtitle: z.string().optional(),
   start: YM, end: z.union([YM, z.literal("present")]), bullets: z.array(Bullet),
+  /** What a job or project used. Each is also in the skills list. A project prints them beside its title. */
+  skills: z.array(z.string()).optional(),
 });
 export type DatedEntry = z.infer<typeof DatedEntry>;
 
@@ -41,7 +44,10 @@ export const SECTION_LABELS: Record<SectionKey, string> = {
   test_scores: "Test scores", languages: "Languages",
 };
 
-/** CVs saved before the LinkedIn section set: rename the two old sections and add any that didn't exist. */
+/**
+ * CVs saved by earlier builds: rename the two old sections, add any that didn't exist, and turn a project's
+ * "tools / subtitle" into its skills.
+ */
 export function upgradeSections<T>(cv: T): T {
   const old = (cv as any)?.sections;
   if (!old) return cv;
@@ -49,7 +55,13 @@ export function upgradeSections<T>(cv: T): T {
   for (const k of ALL_SECTIONS) sections[k] = [...(old[k] ?? [])];
   sections.organizations!.push(...(old.leadership ?? []));
   sections.volunteering!.push(...(old.event_planning ?? []));
-  return { ...(cv as any), sections };
+  const categories = ((cv as any).skills_pool?.categories ?? []).map((c: any) => ({ ...c, items: [...(c.items ?? [])], ...(c.auto ? { auto: [...c.auto] } : {}) }));
+  sections.projects = (sections.projects as any[]).map((e) => {
+    if (!e?.subtitle) return e;
+    const { subtitle, ...rest } = e;
+    return { ...rest, skills: addSkills(categories, [...splitSkills(subtitle), ...(e.skills ?? [])]) };
+  });
+  return { ...(cv as any), skills_pool: { categories }, sections };
 }
 
 const dated = () => z.array(DatedEntry);
@@ -63,7 +75,7 @@ export const CV = z.object({
   education: z.array(Education),
   /** `answers` are to the About questions (shared/guides.ts), by question id; `facts` are free-form notes. */
   profile: z.object({ facts: z.array(z.string()), answers: z.record(z.string(), z.string()).optional() }),
-  skills_pool: z.object({ categories: z.array(z.object({ name: z.string(), items: z.array(z.string()) })) }),
+  skills_pool: z.object({ categories: z.array(z.object({ name: z.string(), items: z.array(z.string()), auto: z.array(z.string()).optional() })) }),
   sections: z.object({
     experience: dated(), projects: dated(), volunteering: dated(), organizations: dated(),
     certifications: plain(), awards: plain(), publications: plain(), patents: plain(), test_scores: plain(), languages: plain(),

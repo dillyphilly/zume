@@ -44,7 +44,7 @@ export function unsupported(text: string, corpusParts: string[]): string[] {
  *  school names, and the target company and position (naming the employer you are applying to is not a claim). */
 export function summaryCorpus(cv: CV, plan: Pick<Plan, "summary" | "company" | "position">): string[] {
   const idx = indexCV(cv);
-  const names = ALL_SECTIONS.flatMap((k) => (cv.sections[k] as any[]).flatMap((e) => [e.title, e.subtitle ?? ""]));
+  const names = ALL_SECTIONS.flatMap((k) => (cv.sections[k] as any[]).flatMap((e) => [e.title, e.subtitle ?? "", ...(e.skills ?? [])]));
   return [
     ...profileFacts(cv.profile), ...names,
     ...(plan.summary?.source_ids ?? []).map((s) => idx.bullets.get(s)?.text ?? idx.profile.get(s) ?? ""),
@@ -98,7 +98,7 @@ export function validatePlan(cv: CV, plan: Plan, includeSummary: boolean): Issue
       if (entry.bullets?.length && key !== "awards" && !pe.bullets.length) issues.push({ kind: "schema", where: `${key}:${pe.id}`, message: `Entry "${pe.id}" has no bullets; include at least one or drop the entry.` });
       for (const b of pe.bullets) {
         if (!b.source_ids.length) { issues.push({ kind: "schema", where: `${key}:${pe.id}`, message: `A bullet in "${pe.id}" has no valid source_ids (must be ids of bullets from the same entry).` }); continue; }
-        const corpus = [entry.title, entry.subtitle ?? "", ...b.source_ids.flatMap((s) => [idx.bullets.get(s)!.text, ...idx.bullets.get(s)!.facts])];
+        const corpus = [entry.title, entry.subtitle ?? "", ...(entry.skills ?? []), ...b.source_ids.flatMap((s) => [idx.bullets.get(s)!.text, ...idx.bullets.get(s)!.facts])];
         const bad = unsupported(b.text, corpus);
         if (bad.length) issues.push({ kind: "truth", where: `${key}:${pe.id}`, message: `Bullet in "${pe.id}" contains claims not in its source bullets: ${bad.join(", ")}. Text: "${b.text}"` });
       }
@@ -126,7 +126,7 @@ export function fallbackRepair(cv: CV, plan: Plan, includeSummary: boolean): { p
       const entry = idx.entries.get(`${key}:${pe.id}`)!.entry;
       pe.bullets = pe.bullets.filter((b) => b.source_ids.length);
       for (const b of pe.bullets) {
-        const corpus = [entry.title, entry.subtitle ?? "", ...b.source_ids.flatMap((s) => [idx.bullets.get(s)!.text, ...idx.bullets.get(s)!.facts])];
+        const corpus = [entry.title, entry.subtitle ?? "", ...(entry.skills ?? []), ...b.source_ids.flatMap((s) => [idx.bullets.get(s)!.text, ...idx.bullets.get(s)!.facts])];
         if (unsupported(b.text, corpus).length) { b.text = idx.bullets.get(b.source_ids[0]!)!.text; b.source_ids = [b.source_ids[0]!]; warnings.push(`Reverted a bullet in ${pe.id} to original wording (unsupported claims).`); }
       }
       if (entry.bullets?.length && key !== "awards" && !pe.bullets.length)

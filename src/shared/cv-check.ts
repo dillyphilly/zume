@@ -76,6 +76,7 @@ export function normalizeCV(input: any): any {
       const out: Record<string, unknown> = { id, title: str(e?.title) };
       if ((DATED_SECTIONS as readonly string[]).includes(key)) {
         opt(out, "subtitle", e?.subtitle);
+        if (strings(e?.skills).length) out.skills = strings(e.skills);
         out.start = str(e?.start);
         out.end = str(e?.end).toLowerCase() === "present" ? "present" : str(e?.end);
         out.bullets = bullets(e?.bullets, id);
@@ -99,7 +100,10 @@ export function normalizeCV(input: any): any {
     profile: { facts: strings(input?.profile?.facts), ...(Object.keys(answers).length ? { answers } : {}) },
     skills_pool: {
       categories: list(input?.skills_pool?.categories)
-        .map((k) => ({ name: str(k?.name), items: strings(k?.items), ...mark(k) }))
+        .map((k) => {
+          const items = strings(k?.items), auto = strings(k?.auto).filter((s) => items.includes(s));
+          return { name: str(k?.name), items, ...(auto.length ? { auto } : {}), ...mark(k) };
+        })
         .filter((k) => k.items.length), // a category with nothing in it, such as an untouched template, isn't one
     },
     sections,

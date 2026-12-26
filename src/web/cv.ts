@@ -1,11 +1,12 @@
 // The CV tab: view and edit the structured CV, upload a PDF, browse versions. No framework; all text goes in via textContent.
 import { ALL_SECTIONS, DATED_SECTIONS, SECTION_LABELS, EDUCATION_LEVELS, type SectionKey } from "../shared/schema";
-import { richText, formatToolbar } from "./rich";
+import { richText, formatToolbar, formatted } from "./rich";
 import { confirmDialog, anchorPopover } from "./ui";
 import { createHistory } from "./history";
 import { searchCountries, countryFor, COUNTRIES } from "./countries";
 import { datePicker, chips, combobox, formatDate, phoneEntry, formatGPA, type DateMode } from "./inputs";
 import { splitPhone, joinPhone, formatPhone } from "../shared/phone";
+import { addSkills, moveSkill, pruneSkills } from "../shared/skills";
 import { checkCV, normalizeCV, isBlank, formatURL, type Problem } from "../shared/cv-check";
 import { PROFILE_QUESTIONS, SKILL_TEMPLATES, BULLET_QUESTIONS } from "../shared/guides";
 import { cvStrength, type Target } from "./strength";
@@ -26,6 +27,11 @@ const state = {
   pending: null as Pending | null,
   /** What still blocks saving, recomputed on every change. */
   problems: [] as Problem[],
+  /** The problems pointed out so far, and those that stand in the way of having any CV at all (see `refresh`). */
+  shown: [] as Problem[],
+  minimum: [] as Problem[],
+  /** A save was tried with problems left, so all of them are pointed out. */
+  tried: false,
   /** The content as loaded, to tell whether anything has changed. */
   baseline: "",
   notice: "",
@@ -75,12 +81,28 @@ function check(d: Data): Problem[] {
   }));
 }
 
+/** Fields left holding something, by entry and name: a mistake in one of these is pointed out. */
+const left = new Set<string>();
+/** What a CV can't do without: a name, an email, and one job with its title and dates. */
+function minimum(problems: Problem[]): Problem[] {
+  const out = problems.filter((p) => p.key === "experience" || (p.key === "contact" && (p.field === "name" || p.field === "email")));
+  const jobs: any[] = state.data.sections.experience;
+  const lacks = (e: any) => problems.filter((p) => p.key === keyOf(e) && ["title", "start", "end"].includes(p.field ?? ""));
+  if (jobs.some((e) => !isBlank(e) && !lacks(e).length)) return out;
+  const job = jobs.find((e) => !isBlank(e)) ?? jobs[0];
+  return job ? [...out, ...lacks(job)] : out;
+}
+
 /** Parts of the form that change as it is filled in, without redrawing it (which would lose the cursor). */
 let watchers: (() => void)[] = [];
 const watch = (fn: () => void) => void watchers.push(fn);
 function refresh() {
   if (!state.data) return;
   state.problems = check(state.data);
+  state.minimum = minimum(state.problems);
+  if (!state.problems.length) state.tried = false;
+  // Red is kept for what is needed now. The rest waits until a field is left wrong, or a save is tried.
+  state.shown = state.problems.filter((p) => state.mode === "draft" || state.tried || state.minimum.includes(p) || left.has(`${p.key}.${p.field}`));
   for (const fn of watchers) fn();
   updateSave();
   updateHistory();
@@ -89,7 +111,7 @@ function refresh() {
 
 let saveButton: HTMLButtonElement | null = null;
 /** An upload can always be saved; a version only when something differs. */
-const updateSave = () => { if (saveButton) saveButton.disabled = state.problems.length > 0 || (state.mode === "version" && !changed()); };
+const updateSave = () => { if (saveButton) saveButton.disabled = state.minimum.length > 0 || (state.mode === "version" && !changed()); };
 
 // ---------- undo and redo ----------
 const history = createHistory(fingerprint);
@@ -103,12 +125,17 @@ function travel(by: 1 | -1) {
   const data = history.step(by);
   if (!data) return;
   // Entries without an id yet are new objects after this, so open drawers are carried over by position.
-  const cards = () => [...root.querySelectorAll<HTMLDetailsElement>("details[data-section]")].map((s) => [...s.querySelectorAll<HTMLDetailsElement>("details.card")]);
-  const before = cards().map((list) => list.map((c) => c.open));
+  const cards = () => new Map([...root.querySelectorAll<HTMLElement>("[data-section]")].map((s) => [s.dataset.section!, [...s.querySelectorAll<HTMLDetailsElement>("details.card")]]));
+  const before = new Map([...cards()].map(([key, list]) => [key, list.map((c) => c.open)]));
+  // A step that changes another section goes there, so it doesn't happen out of sight.
+  const was = normalizeCV(state.data), next = normalizeCV(data);
+  const differs = (key: string) => JSON.stringify(part(was, key)) !== JSON.stringify(part(next, key));
+  const moved = differs(current) ? undefined : [...CORE, ...EXTRA].find(differs);
+  if (moved) visit(moved);
   state.data = data;
   state.notice = state.error = "";
   render();
-  cards().forEach((list, i) => list.forEach((c, n) => { c.open = before[i]?.[n] ?? true; }));
+  for (const [key, list] of cards()) list.forEach((c, n) => { c.open = before.get(key)?.[n] ?? false; });
 }
 
 /** The line under the version name. A message borrows it for a few seconds, so nothing moves when one appears. */
@@ -117,7 +144,7 @@ let statusText = "";
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 function showStatus() {
   if (!status) return;
-  const n = state.problems.length;
+  const n = state.shown.length;
   const todo = !state.notice && n > 0;
   status.textContent = status.title = state.notice || (n ? `${n} required ${n === 1 ? "field" : "fields"} left · show` : statusText);
   status.classList.toggle("ok", !!state.notice);
@@ -134,8 +161,11 @@ let nextTargets: HTMLElement[] = [];
  */
 function goTo(el: HTMLElement | undefined | null, made = false) {
   if (!el) return;
+  const pane = el.closest<HTMLElement>("[data-section]")?.dataset.section;
+  if (pane) select(pane);
   if (el.dataset.add && !el.hidden && !made) {
     el.click(); // redraws the form, with the new targets
+    if (document.activeElement?.matches("input, textarea, select")) return; // already in the new entry
     return goTo(nextTargets[0], true);
   }
   for (let d = el.parentElement?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
@@ -150,25 +180,40 @@ function goTo(el: HTMLElement | undefined | null, made = false) {
   (el.matches(control) ? el : empty ?? el.querySelector<HTMLElement>(control))?.focus({ preventScroll: true });
 }
 
-/** While there is a tip, Tab moves to the next thing it asks for. Shift+Tab moves as it always does. */
-function tabToNext(e: KeyboardEvent) {
-  if (e.key !== "Tab" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !nextTargets.length) return;
-  const from = document.activeElement as HTMLElement | null;
-  if (!from?.matches("input:not([type=checkbox]):not([type=file]), textarea, select, [contenteditable]")) return;
-  from.blur(); // commits what was typed, which may move the tip on
-  const open = nextTargets.filter((t) => {
-    if (t.hidden) return false;
-    if (!t.matches(".bullets")) return !t.contains(from);
-    // "Add bullet" counts from inside its own list, once the box being left has something in it.
-    const add = t.querySelector<HTMLButtonElement>(":scope > button[popovertarget]");
-    return !(t.contains(from) && !((from as HTMLTextAreaElement).value ?? from.textContent)) && (!!add && !add.hidden || !!t.querySelector(".bullet [contenteditable]:empty"));
-  });
-  const next = open.find((t) => t.contains(from) || from.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) ?? open[0];
-  if (!next) return from.focus(); // nothing else to point at, so Tab carries on from here
+/** What Tab can stop on in the section on screen, in order. */
+const stops = () => [...root.querySelectorAll<HTMLElement>(`[data-section="${current}"] :is(input, select, textarea, button, summary, a[href], [contenteditable])`)]
+  .filter((el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.checkVisibility());
+const isField = (el: HTMLElement) => el.matches("input:not([type=file]), select, textarea, [contenteditable]");
+/** Tab is the browser's own within a section. Past either end it carries on into the neighbouring section. */
+function tabAcross(e: KeyboardEvent) {
+  if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const from = document.activeElement as HTMLElement;
+  const here = stops();
+  if (from !== here.at(e.shiftKey ? 0 : -1)) return;
+  if (!e.shiftKey && from.closest(".chips") && (from as HTMLInputElement).value.trim()) return; // it adds what is typed
+  const order = [...root.querySelectorAll<HTMLElement>("[data-nav]")].map((n) => n.dataset.nav!);
+  const to = order[order.indexOf(current) + (e.shiftKey ? -1 : 1)];
+  if (!to) return;
   e.preventDefault();
-  goTo(next);
+  from.blur(); // commits what was typed, which may redraw the form
+  select(to);
+  // A section whose entries are all closed has no field showing until one is opened.
+  if (!stops().some(isField)) {
+    const cards = root.querySelectorAll<HTMLDetailsElement>(`[data-section="${current}"] details.card`);
+    const card = cards[e.shiftKey ? cards.length - 1 : 0];
+    if (card) card.open = true;
+  }
+  const there = stops();
+  (e.shiftKey ? there.at(-1) : there.find(isField) ?? there[0])?.focus();
 }
-root.addEventListener("keydown", tabToNext, true);
+root.addEventListener("keydown", tabAcross, true);
+root.addEventListener("focusout", (e) => {
+  const input = e.target as HTMLInputElement;
+  const f = input.closest<HTMLElement>(".f[data-field]");
+  if (!f || f.contains(e.relatedTarget as Node) || !input.value?.trim()) return;
+  left.add(f.dataset.field!);
+  queueMicrotask(refresh); // not in the middle of a redraw, which also takes the focus away
+});
 const goToProblem = () => goTo(root.querySelector<HTMLElement>(".f.invalid"));
 function notify(message: string) {
   if (noticeTimer) clearTimeout(noticeTimer);
@@ -205,9 +250,10 @@ function wrap(key: string, name: string, label: string, control: HTMLElement, o:
   const el = h("div", { className: `f${o.wide ? " wide" : ""}${o.required ? " req" : ""}` },
     h("label", { htmlFor: id }, label, o.required ? h("b", { className: "star-req", ariaHidden: "true" }, " *") : null, o.hint ? ` (${o.hint})` : ""), control, msg);
   watch(() => {
-    const p = state.problems.find((x) => x.key === key && x.field === name);
+    const p = state.shown.find((x) => x.key === key && x.field === name);
     msg.textContent = !p ? "" : o.value().trim() ? p.message : "Required";
     el.classList.toggle("invalid", !!p);
+    el.dataset.field = `${key}.${name}`;
     input?.setAttribute("aria-invalid", String(!!p));
   });
   return el;
@@ -289,9 +335,10 @@ function dateField(obj: any, name: string, label: string, mode: DateMode, o: { r
   const control: HTMLElement = datePicker({ mode, label, present: o.present, get: () => obj[name] ?? "", set: (v) => { obj[name] = v; announce(control); } });
   return spot(obj, name, wrap(keyOf(obj), name, label, control, { ...o, value: () => obj[name] ?? "" }));
 }
-function chipField(obj: any, name: string, label: string, o: { required?: boolean; suggestions?: () => readonly string[] } = {}) {
+function chipField(obj: any, name: string, label: string, o: { required?: boolean; suggestions?: () => readonly string[]; menu?: () => readonly { value: string; label: string; hint?: string }[]; drag?: (item?: string) => void; changed?: (before: string[]) => void } = {}) {
   obj[name] ??= [];
-  const control: HTMLElement = chips({ label, suggestions: o.suggestions, get: () => obj[name], set: (v) => { obj[name] = v; announce(control); } });
+  const set = (v: string[]) => { const before: string[] = obj[name]; obj[name] = v; o.changed?.(before); announce(control); };
+  const control: HTMLElement = chips({ label, suggestions: o.suggestions, menu: o.menu, drag: o.drag, get: () => obj[name], set });
   if (o.suggestions) watch(() => control.dispatchEvent(new Event("refresh")));
   return spot(obj, name, wrap(keyOf(obj), name, label, control, { ...o, wide: true, value: () => (obj[name] ?? []).join() }));
 }
@@ -300,7 +347,75 @@ function chipField(obj: any, name: string, label: string, o: { required?: boolea
 function lines(obj: any, name: string, label: string, o: { key?: string; hint?: string; required?: boolean } = {}) {
   const value: string[] = obj[name] ?? [];
   const area = h("textarea", { value: value.join("\n"), rows: Math.max(2, value.length + 1), oninput: (e: Event) => { obj[name] = (e.target as HTMLTextAreaElement).value.split("\n"); touch(); } });
-  return wrap(o.key ?? keyOf(obj), name, label, area, { required: o.required, wide: true, hint: o.hint ?? "one per line", value: () => area.value });
+  return spot(obj, name, wrap(o.key ?? keyOf(obj), name, label, area, { required: o.required, wide: true, hint: o.hint ?? "one per line", value: () => area.value }));
+}
+
+const allSkills = (): string[] => state.data.skills_pool.categories.flatMap((k: any) => (k.items ?? []).filter(Boolean));
+/** The Skills page, redrawn when a job or project adds to it. Set by `form`. */
+let redrawSkills = () => {};
+/** The skills the jobs and projects say they used. */
+const usedSkills = (): string[] => [...state.data.sections.experience, ...state.data.sections.projects].flatMap((e: any) => e.skills ?? []);
+const skillOptions = () => state.data.skills_pool.categories.flatMap((k: any) =>
+  (k.items ?? []).filter(Boolean).map((s: string) => ({ value: s, label: s, hint: k.name })));
+/** What a job or project used, picked from the skills listed or typed as a new one, which is then listed too. */
+const skillsField = (entry: any) => chipField(entry, "skills", "Skills used", {
+  menu: skillOptions,
+  changed: (before) => {
+    const categories = state.data.skills_pool.categories;
+    const was = JSON.stringify(categories);
+    entry.skills = addSkills(categories, entry.skills);
+    pruneSkills(categories, before.filter((s) => !entry.skills.includes(s)), usedSkills());
+    if (JSON.stringify(categories) !== was) redrawSkills();
+  },
+});
+/** The skill being dragged, and the category it is leaving. */
+let dragged: { from: any; skill: string } | null = null;
+/**
+ * Lets a skill be dropped anywhere on an element, which moves it into `category`, or into a new one called `name`. Put
+ * back on its own category, nothing happens.
+ */
+function takesSkills<T extends HTMLElement>(el: T, category?: any, name = "") {
+  const here = (e: DragEvent, on: boolean) => {
+    if (!dragged) return false;
+    if (on) e.preventDefault(); // or the text would land in whatever box is under the pointer
+    if (dragged.from === category) return on;
+    el.classList.toggle("drop", on);
+    return true;
+  };
+  el.addEventListener("dragover", (e) => here(e, true));
+  el.addEventListener("dragleave", (e) => { if (!el.contains(e.relatedTarget as Node)) here(e, false); });
+  el.addEventListener("drop", (e) => {
+    if (!dragged) return;
+    e.preventDefault();
+    if (dragged.from === category) return;
+    const made = category ? null : { name, items: [], _new: true };
+    if (made) state.data.skills_pool.categories.push(made);
+    moveSkill(dragged!.from, category ?? made, dragged!.skill);
+    dragged = null;
+    touch();
+    redrawSkills();
+    if (made) goTo(find([[made, name ? "items" : "name"]])[0]); // open, ready to type in
+  });
+  return el;
+}
+/** Picks a skill up or puts it down. The categories that could be started are offered meanwhile, as somewhere to drop it. */
+function drag(from: any, skill?: string) {
+  dragged = skill ? { from, skill } : null;
+  // Changing the page while a drag is starting can cancel it.
+  setTimeout(() => {
+    const picker = root.querySelector<HTMLElement>(".templates");
+    if (picker) picker.hidden = !dragged && state.data.skills_pool.categories.some((k: any) => !(k.items ?? []).some(Boolean));
+  });
+}
+/** A skill taken out of the Skills section is taken off the jobs and projects too. */
+function dropSkills(gone: string[]) {
+  const listed = new Set(allSkills());
+  const lost = new Set(gone.filter((s) => !listed.has(s)));
+  if (!lost.size) return;
+  for (const e of [...state.data.sections.experience, ...state.data.sections.projects]) {
+    if (e.skills?.some((s: string) => lost.has(s))) e.skills = e.skills.filter((s: string) => !lost.has(s));
+  }
+  render();
 }
 
 /** Things an upload wants checked. */
@@ -312,7 +427,7 @@ function badge(keys: () => string[], empty?: () => string) {
   const el = h("span", { className: "badge" });
   watch(() => {
     const all = keys();
-    const n = state.problems.filter((p) => all.includes(p.key)).length;
+    const n = state.shown.filter((p) => all.includes(p.key)).length;
     el.textContent = empty?.() || (n ? `${n} ${n === 1 ? "field" : "fields"} left` : flagsFor(all).length ? "⚠ check" : "");
     el.classList.toggle("need", !!(empty?.() || n)); // red for what is required, unlike a note to check something
   });
@@ -320,19 +435,28 @@ function badge(keys: () => string[], empty?: () => string) {
 }
 
 /** `what` names a whole entry, which is asked about first if there is anything in it. Smaller things go at once. */
-function removeButton(arr: any[], item: any, label = "Remove", what?: () => string) {
+function removeButton(arr: any[], item: any, label = "Remove", what?: () => string, after?: () => void) {
   return button(label, async () => {
     if (what && !isBlank(item) && !(await confirmDialog(`Remove ${what()}? You can undo this.`, "Remove"))) return;
     const i = arr.indexOf(item);
     if (i < 0) return;
     arr.splice(i, 1);
+    after?.();
     touch();
     render();
   }, "secondary small");
 }
 /** Hidden while there is a blank one waiting to be filled in. */
+/** Puts the cursor in the first field of an entry just added. */
+function focusFirst(item: object) {
+  const el = find([[item, "card"]])[0] ?? find([[item, "label"]])[0];
+  const control = "input, textarea, select, [contenteditable]";
+  (el?.matches(control) ? el : el?.querySelector<HTMLElement>(control))?.focus();
+}
 function addButton(arr: any[], make: () => any, label: string) {
-  const el = button(label, () => { const item = make(); open.set(item, true); arr.push(item); touch(); render(); }, "secondary small");
+  const el = button(label, () => { const item = { ...make(), _new: true };
+    for (const other of [...arr]) if (!discardUntouched(other)) open.set(other.id ?? other, false); // only the new one is open
+    open.set(item, true); arr.push(item); touch(); render(); focusFirst(item); }, "secondary small");
   el.dataset.add = "true";
   watch(() => { el.hidden = arr.some((x) => isBlank(x)); });
   return el;
@@ -385,7 +509,7 @@ function bulletEditor(entry: any, section: string) {
   const unused = questions.filter((q) => !entry.bullets.some((b: any) => b.prompt === q.id));
   let menu: HTMLElement | null = null;
   if (questions.length) {
-    menu = h("div", { className: "actions prompts", popover: "auto" }, h("span", {}, "Start from a question"),
+    menu = h("div", { className: "actions prompts", popover: "auto" },
       ...unused.map((q) => button(q.question, () => create(q.id), "")), button("Write your own", () => create(), "own"));
     add.popoverTargetElement = menu;
     add.setAttribute("aria-haspopup", "true");
@@ -417,40 +541,136 @@ const PLAIN_FIELDS: Record<string, { side: Side; under?: string; link?: boolean 
   },
 };
 
-/** Which drawers are open: sections by name, entries by id (or by object until they have one). */
-const open = new Map<unknown, boolean>([["contact", true]]);
-/** Opened on a blank form, so what has to be filled in is in front of you. */
-const REQUIRED = new Set(["experience"]);
-function drawer(key: unknown, props: Record<string, any>, ...kids: Child[]) {
-  const el = h("details", props, ...kids);
-  el.open = open.get(key) ?? (state.mode === "version" && state.viewing === null && REQUIRED.has(key as string));
-  el.ontoggle = () => open.set(key, el.open);
-  return el;
+/** The sidebar's sections that are always there. The rest are added by the person, or show because they hold something. */
+const CORE = ["contact", "experience", "education", "projects", "skills", "profile"];
+const EXTRA: SectionKey[] = ALL_SECTIONS.filter((k) => !CORE.includes(k));
+const titleOf = (key: string) => ({ contact: "Contact", education: "Education", skills: "Skills", profile: "About you" })[key] ?? SECTION_LABELS[key as SectionKey];
+const EXTRA_HINTS: Partial<Record<SectionKey, string>> = {
+  certifications: "Licenses, certificates and courses with a credential", volunteering: "Unpaid roles and community work",
+  organizations: "Clubs, societies and leadership roles", awards: "Scholarships, prizes and recognition",
+  publications: "Papers, articles and books", patents: "Inventions filed or granted",
+  test_scores: "Standardized tests worth showing", languages: "Languages you speak and how well",
+};
+/** The section on screen, and the extra ones asked for. */
+let current = "contact";
+const added = new Set<string>();
+const listed = () => [...CORE, ...EXTRA.filter((k) => added.has(k) || state.data.sections[k].some((e: any) => !isBlank(e)))];
+/** Makes a section the current one, keeping an extra one in the sidebar even if it is emptied. */
+function visit(key: string) {
+  if (!CORE.includes(key)) added.add(key);
+  current = key;
+}
+/** Switches without redrawing, so the controls a tip points at stay the same ones. */
+function select(key: string) {
+  if (key === current) return;
+  visit(key);
+  for (const el of root.querySelectorAll<HTMLElement>("[data-section]")) el.hidden = el.dataset.section !== key;
+  for (const el of root.querySelectorAll<HTMLElement>("[data-nav]")) el.setAttribute("aria-current", String(el.dataset.nav === key));
+  root.querySelector(".panes")?.scrollTo(0, 0);
+  refresh();
+}
+/** The part of the CV a section edits. */
+const part = (d: Data, key: string) =>
+  key === "contact" ? d.contact : key === "education" ? d.education : key === "skills" ? d.skills_pool : key === "profile" ? d.profile : d.sections[key];
+/** The things a section holds. Contact is a single form. */
+const entriesOf = (key: string): any[] | null =>
+  key === "contact" ? null
+    : key === "profile" ? [...Object.values<string>(state.data.profile.answers ?? {}), ...state.data.profile.facts].filter((v: any) => v?.trim())
+    : key === "skills" ? state.data.skills_pool.categories : part(state.data, key);
+
+/** Which entries are open, by id (or by object until they have one). */
+const open = new Map<unknown, boolean>();
+
+/** Removes an entry nothing was filled into. A skill category started from a template has only its name. */
+function discardUntouched(item: any): boolean {
+  const untouched = Array.isArray(item.items) ? !item.items.some(Boolean) && (!item.name.trim() || !!templateFor(item.name)) : isBlank(item);
+  if (!untouched) return false;
+  const lists: any[][] = [state.data.education, state.data.skills_pool.categories, ...Object.values<any[]>(state.data.sections)];
+  const list = lists.find((l) => l.includes(item));
+  list?.splice(list.indexOf(item), 1);
+  return !!list;
 }
 
-/** One collapsible entry inside a section. */
+/** One entry inside a section: it reads like the resume until opened to edit. */
 function card(item: any, describe: () => [string, string], ...kids: Child[]) {
-  const title = h("span"), detail = h("small");
-  const label = () => { [title.textContent, detail.textContent] = describe(); };
+  const title = h("span"), detail = h("small"), preview = h("ul", { className: "written" });
+  const label = () => {
+    [title.textContent, detail.textContent] = describe();
+    const written = (item.bullets ?? []).filter((b: any) => b.text?.trim());
+    preview.replaceChildren(...written.map((b: any) => h("li", {}, ...formatted(b.text))));
+  };
   label();
   const keys = () => [keyOf(item), ...(item.bullets ?? []).map((b: any) => b.id)];
-  const el = drawer(item.id ?? item, { className: "card" }, h("summary", {}, title, detail, badge(keys)), ...(item.id ? notes(item.id) : []), ...kids);
+  const key = item.id ?? item;
+  const summary = h("summary", {}, h("span", { className: "head" }, title, badge(keys), detail), preview);
+  const el = h("details", { className: "card" }, summary, ...(item.id ? notes(item.id) : []), ...kids);
+  summary.onclick = (ev) => {
+    if (!el.open || !discardUntouched(item)) return;
+    ev.preventDefault();
+    touch();
+    render();
+  };
+  el.open = open.get(key) ?? false;
+  el.ontoggle = () => {
+    open.set(key, el.open);
+    // Opening another entry closes this one, which drops it if empty, as Done does.
+    if (el.open || !el.isConnected) return;
+    setTimeout(() => { // once the entry being opened has been noted as open
+      if (!discardUntouched(item)) return;
+      touch();
+      render();
+    });
+  };
   el.addEventListener("input", label);
+  return spot(item, "card", el);
+}
+
+/** The page for one section. Opening an entry closes the one that was open. */
+function section(key: string, ...kids: Child[]) {
+  const el = h("div", { className: "pane", hidden: key !== current }, h("h2", {}, titleOf(key)), ...notes(key), ...kids);
+  el.dataset.section = key;
+  for (const c of el.querySelectorAll(":scope > details.card")) c.setAttribute("name", `cv-${key}`);
   return el;
 }
 
-/** `entries` are the things the section holds, so the header can show a count and what is missing inside. */
-function section(title: string, key: string, entries: any[] | null, ...kids: Child[]) {
-  const keys = () => [key, ...(entries ?? []).flatMap((e) => [keyOf(e), ...(e.bullets ?? []).map((b: any) => b.id)]),
+/** A section's row in the sidebar: how much it holds and what is left to fill in. */
+function navItem(key: string) {
+  const count = h("span", { className: "count" });
+  const filled = () => (entriesOf(key) ?? []).filter((e) => typeof e === "string" || !isBlank(e)).length;
+  watch(() => { const n = key === "skills" ? allSkills().length : entriesOf(key) ? filled() : 0; count.textContent = n ? String(n) : ""; });
+  const keys = () => [key, ...(key === "profile" ? [] : entriesOf(key) ?? []).flatMap((e: any) => [keyOf(e), ...(e.bullets ?? []).map((b: any) => b.id)]),
     ...(key === "contact" ? state.data.contact.links.map(keyOf) : [])];
-  const count = h("span");
-  const filled = () => (entries ?? []).filter((e) => !isBlank(e)).length;
-  if (entries) watch(() => { const n = filled(); count.textContent = n ? ` (${n})` : " (empty)"; });
   // Only one job is needed; its blank entry's fields are not three separate things to add.
   const empty = key === "experience" ? () => (filled() ? "" : "1 job required") : undefined;
-  const el = drawer(key, {}, h("summary", {}, title, count, badge(keys, empty)), ...notes(key), ...kids);
-  el.dataset.section = key;
+  const el = button("", () => select(key), "nav-item");
+  el.append(h("span", {}, titleOf(key)), count, badge(keys, empty));
+  el.dataset.nav = key;
+  el.setAttribute("aria-current", String(key === current));
   return el;
+}
+
+/** The sections not in the sidebar yet. Choosing one opens it with a blank entry to type in. */
+function addSection(): Child[] {
+  const unused = EXTRA.filter((k) => !listed().includes(k));
+  if (!unused.length) return [];
+  const opener = button("+ Add section", () => {}, "nav-add");
+  const menu = h("div", { className: "actions sections", popover: "auto" }, ...unused.map((k) => {
+    const choice = button("", () => {
+      visit(k);
+      const list = state.data.sections[k];
+      if (!list.length) { const item = { title: "", bullets: [], _new: true }; open.set(item, true); list.push(item); }
+      touch();
+      render();
+      goTo(find([[list[list.length - 1], "title"]])[0]);
+    }, "");
+    choice.append(h("strong", {}, SECTION_LABELS[k]), h("small", {}, EXTRA_HINTS[k] ?? ""));
+    return choice;
+  }));
+  opener.popoverTargetElement = menu;
+  opener.setAttribute("aria-haspopup", "true");
+  anchorPopover(menu, opener);
+  menuKeys(menu, opener);
+  return [opener, menu];
 }
 const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
 
@@ -480,7 +700,7 @@ function about(profile: any) {
     find([[profile, id ?? `own-${profile.facts.length - 1}`]])[0]?.querySelector("textarea")?.focus();
   };
   const add = button("+ Add detail", () => {}, "secondary small");
-  const menu = h("div", { className: "actions prompts", popover: "auto" }, h("span", {}, "Start from a question"),
+  const menu = h("div", { className: "actions prompts", popover: "auto" },
     ...PROFILE_QUESTIONS.filter((q) => !asked.includes(q)).map((q) => button(q.question, () => create(q.id), "")),
     button("Write your own", () => create(), "own"));
   add.popoverTargetElement = menu;
@@ -490,13 +710,9 @@ function about(profile: any) {
   watch(() => { add.hidden = values().some((v) => !v.trim()); });
   group.append(...answers, ...own, add, menu);
 
-  const count = h("span");
-  watch(() => { const n = values().filter((v) => v.trim()).length; count.textContent = n ? ` (${n})` : " (empty)"; });
-  const el = drawer("profile", {}, h("summary", {}, "About", count, badge(() => ["profile"])), ...notes("profile"),
+  return section("profile",
     h("p", { className: "hint" }, "All optional. The summary is written from these and your bullets, and claims nothing else."),
     spot(profile, "add", group));
-  el.dataset.section = "profile";
-  return el;
 }
 
 const templateFor = (name: string) => SKILL_TEMPLATES.find((t) => t.name.toLowerCase() === name?.trim().toLowerCase());
@@ -512,13 +728,13 @@ function categoryPicker(skills: any[]) {
   };
   const unused = SKILL_TEMPLATES.filter((t) => !skills.some((k) => templateFor(k.name) === t));
   const el = h("div", { className: "templates" }, h("span", {}, skills.length ? "Keep adding above, or add another category" : "Pick a category to start"),
-    ...unused.map((t) => button(`+ ${t.name}`, () => add(t.name), "secondary small")),
-    button("+ New category", () => add(""), "secondary small"));
+    ...unused.map((t) => takesSkills(button(`+ ${t.name}`, () => add(t.name), "secondary small"), undefined, t.name)),
+    takesSkills(button("+ New category", () => add(""), "secondary small")));
   watch(() => { el.hidden = skills.some((k) => !(k.items ?? []).some(Boolean)); });
   return el;
 }
 
-/** A required list always shows somewhere to type. A blank entry is never saved, so this changes nothing on its own. */
+/** A required list starts with somewhere to type. A blank entry is never saved, so this changes nothing on its own. */
 function startBlank(list: any[], make: () => any) {
   if (list.length) return;
   const item = make();
@@ -549,7 +765,6 @@ function form(d: Data) {
   const c = d.contact;
   c.links ??= [];
   const skills = d.skills_pool.categories;
-  startBlank(d.sections.experience, () => ({ title: "", bullets: [] }));
   const entrySection = (key: SectionKey) => {
     const dated = (DATED_SECTIONS as readonly string[]).includes(key);
     const entries = d.sections[key];
@@ -557,24 +772,25 @@ function form(d: Data) {
     const noun = NOUNS[key];
     const side = (e: any) => plain!.side.date ? dateField(e, "right", plain!.side.label, plain!.side.date)
       : field(e, "right", plain!.side.label, { placeholder: plain!.side.placeholder, suggestions: plain!.side.suggestions });
-    return section(SECTION_LABELS[key], key, entries,
+    return section(key,
       ...entries.map((e: any) => card(e,
-        () => [e.title || `New ${noun}`, dated ? join(e.subtitle, e.start || e.end ? `${formatDate(e.start || "?")} – ${formatDate(e.end || "?")}` : "") : formatDate(e.right ?? "")],
+        () => [join(e.title || `New ${noun}`, dated ? e.subtitle : ""), dated ? join(e.start || e.end ? `${formatDate(e.start || "?")} – ${formatDate(e.end || "?")}` : "", key === "projects" ? e.skills?.join(", ") : "") : formatDate(e.right ?? "")],
         h("div", { className: "grid" },
           field(e, "title", "Title", { required: true }),
-          dated ? field(e, "subtitle", key === "projects" ? "Tools / subtitle" : "Organization") : side(e),
+          dated ? (key === "projects" ? null : field(e, "subtitle", "Organization")) : side(e),
           dated ? dateField(e, "start", "Start", "month", { required: true }) : null,
           dated ? dateField(e, "end", "End", "month", { required: true, present: true }) : null,
           plain?.link ? field(e, "url", "Link (optional)", { type: "url", format: formatURL, placeholder: "https://…" }) : null,
-          !dated && (plain!.under || e.lines?.length) ? lines(e, "lines", plain!.under ?? "Details", { hint: "shown under the title, one per line" }) : null),
+          !dated && (plain!.under || e.lines?.length) ? lines(e, "lines", plain!.under ?? "Details", { hint: "shown under the title, one per line" }) : null,
+          key === "experience" || key === "projects" ? skillsField(e) : null),
         // Awards are printed without bullets, so none are offered unless the entry already has some.
         key !== "awards" || e.bullets?.length ? bulletEditor(e, key) : null,
-        removeButton(entries, e, `Remove ${noun}`, () => e.title || `this ${noun}`))),
+        removeButton(entries, e, `Remove ${noun}`, () => e.title || `this ${noun}`,
+          () => pruneSkills(state.data.skills_pool.categories, e.skills ?? [], usedSkills())))),
       spot(d, `add:${key}`, addButton(entries, () => ({ title: "", bullets: [] }), `+ New ${noun}`)));
   };
-  // LinkedIn's order.
-  return [
-    section("Contact", "contact", null,
+  const pages: Record<string, () => HTMLElement> = {
+    contact: () => section("contact",
       h("div", { className: "grid" },
         field(c, "name", "Name", { key: "contact", required: true, autocomplete: "name" }),
         field(c, "email", "Email", { key: "contact", required: true, type: "email", autocomplete: "email", placeholder: "you@example.com" }),
@@ -584,28 +800,36 @@ function form(d: Data) {
         field(l, "label", "Link label", { required: true, suggestions: ["LinkedIn", "GitHub", "Portfolio", "Website"] }),
         linkURL(l), removeButton(c.links, l))),
       spot(d, "add:links", addButton(c.links, () => ({ label: "", url: "" }), "+ New link"))),
-    about(d.profile),
-    entrySection("experience"),
-    section("Education", "education", d.education,
+    profile: () => about(d.profile),
+    education: () => section("education",
       ...d.education.map((e: any) => card(e, () => [e.institution || "New school", join(e.degree, e.graduated)],
         h("div", { className: "grid" },
-          field(e, "institution", "Institution", { required: true }), field(e, "degree", "Degree"),
+          field(e, "institution", "Institution", { required: true }),
+          h("label", { className: "f" }, h("span", {}, "Degree"),
+            h("select", { onchange: (ev: Event) => { e.level = (ev.target as HTMLSelectElement).value; touch(); } },
+              ...[...EDUCATION_LEVELS].reverse().map((v) => h("option", { value: v, selected: (e.level ?? "college") === v }, LEVEL_LABELS[v])))),
+          field(e, "degree", "Major", { placeholder: "e.g. Computer Science" }),
           dateField(e, "graduated", "Graduated", "text", { required: true }),
           field(e, "location", "Location", { placeholder: "City, ST" }), field(e, "gpa", "GPA", { inputMode: "decimal", format: formatGPA, placeholder: "3.8/4.0" }),
-          h("label", { className: "f" }, h("span", {}, "Level"),
-            h("select", { onchange: (ev: Event) => { e.level = (ev.target as HTMLSelectElement).value; touch(); } },
-              ...EDUCATION_LEVELS.map((v) => h("option", { value: v, selected: (e.level ?? "college") === v }, LEVEL_LABELS[v])))),
           e.detail_line ? field(e, "detail_line", "Additional details", { wide: true }) : null, chipField(e, "courses_pool", "Courses")),
         removeButton(d.education, e, "Remove school", () => e.institution || "this school"))),
       spot(d, "add:education", addButton(d.education, () => ({ level: "college" }), "+ New school"))),
-    entrySection("certifications"), entrySection("projects"), entrySection("volunteering"),
-    section("Skills", "skills", skills,
-      ...skills.map((k: any) => card(k, () => [k.name || "New category", `${(k.items ?? []).filter(Boolean).length} skills`],
+    skills: () => section("skills",
+      ...skills.map((k: any) => takesSkills(card(k, () => [k.name || "New category", (k.items ?? []).filter(Boolean).join(", ")],
         h("div", { className: "grid" }, field(k, "name", "Category", { wide: true, required: true }),
-          chipField(k, "items", "Skills", { suggestions: () => templateFor(k.name)?.suggestions ?? [] })), removeButton(skills, k, "Remove category", () => k.name || "this category"))),
+          chipField(k, "items", "Skills", { suggestions: () => templateFor(k.name)?.suggestions ?? [], drag: (skill) => drag(k, skill), changed: (before) => {
+          // Taken out here and put back by hand, a skill counts as listed here, not as a job's.
+          if (k.auto) k.auto = k.auto.filter((s: string) => k.items.includes(s));
+          dropSkills(before.filter((s) => !k.items.includes(s)));
+        } })),
+        removeButton(skills, k, "Remove category", () => k.name || "this category", () => dropSkills(k.items ?? []))), k)),
       spot(d, "templates", categoryPicker(skills))),
-    ...(["awards", "publications", "patents", "test_scores", "languages", "organizations"] as const).map(entrySection),
-  ];
+  };
+  redrawSkills = () => { root.querySelector('[data-section="skills"]')?.replaceWith(pages.skills!()); refresh(); };
+  const shown = listed();
+  if (!shown.includes(current)) current = "contact";
+  const side = h("nav", { className: "side", ariaLabel: "CV sections" }, ...shown.map(navItem), ...addSection());
+  return { side, panes: shown.map((key) => pages[key]?.() ?? entrySection(key as SectionKey)) };
 }
 
 /** LinkedIn sections an upload has nothing for, so the person knows what they could add. */
@@ -634,10 +858,11 @@ async function load() {
 }
 /** Puts `data` in the form and remembers it as the unchanged state. */
 function present(mode: typeof state.mode, viewing: number | null, data: Data) {
-  Object.assign(state, { mode, viewing, data });
+  Object.assign(state, { mode, viewing, data, tried: false });
+  left.clear();
   state.baseline = fingerprint(data);
+  startBlank(data.sections.experience, () => ({ title: "", bullets: [] }));
   render();
-  // After the render, which may have added a blank entry to type in.
   if (keepHistory) history.replace(state.data);
   else history.reset(state.data);
   keepHistory = false;
@@ -656,6 +881,7 @@ function showDraft() {
 async function showVersion(id: number) {
   if (!(await confirmDiscard())) return;
   state.notice = state.error = "";
+  added.clear();
   await show(id);
 }
 const confirmDiscard = async () => !changed() || confirmDialog("Discard unsaved changes?", "Discard");
@@ -688,7 +914,13 @@ const send = (method: string, path: string, body: unknown) => api(path, { method
 
 async function save() {
   state.notice = state.error = "";
+  if (state.problems.length) {
+    state.tried = true;
+    refresh();
+    return goToProblem();
+  }
   const draft = state.mode === "draft";
+  const first = !state.versions.length;
   try {
     // An upload (or the very first CV) makes a new version; otherwise the version on screen is edited.
     const r = draft || state.viewing === null
@@ -697,7 +929,7 @@ async function save() {
     state.viewing = r.id;
     keepHistory = true;
     await load();
-    notify(draft ? "✓ Saved and now used for resumes" : "✓ Changes saved");
+    notify(first ? "✓ Saved. You can now generate resumes" : draft ? "✓ Saved and now used for resumes" : "✓ Changes saved");
   } catch (e: any) {
     state.error = e.message;
     if (e.status === 422) state.error = e.body.problems.map((p: Problem) => p.message).join("\n");
@@ -817,14 +1049,33 @@ function meter() {
     track.setAttribute("aria-valuenow", String(s.percent));
     score.textContent = `${s.percent}% · ${s.label}`;
     tip.textContent = s.next ? `Next: ${s.next.tip}` : state.problems.length ? "Next: fix the highlighted fields" : "";
-    const targets = s.next ? find(s.next.targets) : [...root.querySelectorAll<HTMLElement>(".f.invalid")];
-    nextTargets = targets;
-    root.querySelectorAll(".suggested, .holds-next").forEach((el) => el.classList.remove("suggested", "holds-next"));
-    for (const el of targets) {
-      el.classList.add("suggested");
-      for (let d = el.closest("details"); d && root.contains(d); d = d.parentElement!.closest("details")) d.classList.add("holds-next");
-    }
-    tip.onclick = () => goTo(targets[0]);
+    // Two flows, one at a time. Red is what has to be done before resumes can be made (or this save can go through);
+    // blue, once that is over, is what would make the CV stronger.
+    const unsaved = !state.versions.length;
+    const lacking = (field: string) => state.minimum.some((p) => p.key === "contact" && p.field === field);
+    const who = [lacking("name") && "name", lacking("email") && "email"].filter(Boolean).join(" and ");
+    const required = who ? `add your ${who}`
+      : state.minimum.length ? "add a job or internship"
+      : (state.tried || state.mode === "draft") && state.problems.length ? "finish the highlighted fields"
+      : unsaved ? "save your CV to make resumes" : "";
+    const need = required ? [...root.querySelectorAll<HTMLElement>(".f.invalid")] : [];
+    if (!state.data.sections.experience.length) need.push(...find([[state.data, "add:experience"]]).filter((el) => el.isConnected));
+    if (required && !need.length && unsaved && saveButton) need.push(saveButton);
+    // Besides the next step, the section on screen keeps its own basics marked.
+    const suggested = required ? [] : find([...(s.next?.targets ?? []), ...(s.basics[current]?.() ?? [])]).filter((el) => el.isConnected);
+    nextTargets = [...new Set([...need, ...suggested])].filter((el) => el !== saveButton);
+    tip.textContent = required ? `Required: ${required}` : s.next ? `Next: ${s.next.tip}` : "";
+    tip.classList.toggle("required", !!required);
+    for (const el of [...root.querySelectorAll(".suggested, .required-next, .holds-next, .holds-required"), saveButton]) el?.classList.remove("suggested", "required-next", "holds-next", "holds-required");
+    const mark = (el: HTMLElement, kind: string, holds: string) => {
+      el.classList.add(kind);
+      for (let d = el.closest("details"); d && root.contains(d); d = d.parentElement!.closest("details")) d.classList.add(holds);
+      const pane = el.closest<HTMLElement>("[data-section]")?.dataset.section;
+      root.querySelector(`[data-nav="${pane}"]`)?.classList.add(holds);
+    };
+    for (const el of suggested) mark(el, "suggested", "holds-next");
+    for (const el of need) mark(el, "required-next", "holds-required");
+    tip.onclick = () => goTo(required ? need[0] : find(s.next?.targets ?? [])[0]);
   });
   return h("div", { className: "strength" }, h("span", {}, "CV strength"), track, score, tip);
 }
@@ -859,7 +1110,7 @@ function bar(): { pinned: HTMLElement; review: Child[] } {
         h("a", { href: `/api/cv/import/pdf?v=${p!.id}`, target: "_blank" }, "Open PDF"), button("Discard", discardUpload), steps, (saveButton = button("Save as new version", save, ""))));
     review.push(
       h("p", { className: "hint" }, "Nothing changes until you save. Check the flagged fields."),
-      absent.length ? h("p", { className: "hint" }, `Not found in this PDF: ${absent.join(", ")}. You can add them below.`) : null,
+      absent.length ? h("p", { className: "hint" }, `Not found in this PDF: ${absent.join(", ")}. Add them from the sidebar; the less common ones are under "+ Add section".`) : null,
       ...notes("general"),
       p!.missing.length ? h("details", { className: "missing" }, h("summary", {}, `In the CV you use now but not in this upload (${p!.missing.length}). The new version won't have these.`),
         h("ul", { className: "plain" }, ...p!.missing.map((m) => h("li", {}, m)))) : null);
@@ -883,14 +1134,18 @@ function bar(): { pinned: HTMLElement; review: Child[] } {
 
 function render() {
   if (!state.data) return;
-  const scroll = root.querySelector(".editor")?.scrollTop ?? 0;
+  // Redrawing the same section keeps the place in it.
+  const scroller = root.querySelector<HTMLElement>(".panes");
+  const scroll = scroller?.dataset.at === current ? scroller.scrollTop : 0;
   watchers = [];
   spots = new WeakMap();
-  const fields = h("fieldset", {}, ...form(state.data));
+  const { side, panes: pages } = form(state.data);
   const { pinned, review } = bar();
-  const editor = h("section", { className: "panel editor" }, pinned, ...review.filter(Boolean) as Node[], fields);
+  const panes = h("div", { className: "panes" }, ...review.filter(Boolean) as Node[], h("fieldset", {}, ...pages));
+  const editor = h("section", { className: "panel editor" }, pinned, h("div", { className: "layout" }, side, panes));
   root.replaceChildren(editor);
-  editor.scrollTop = scroll;
+  panes.dataset.at = current;
+  panes.scrollTop = scroll;
   refresh();
 }
 

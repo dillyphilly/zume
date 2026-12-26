@@ -13,6 +13,8 @@
   header h1 { margin:0; font-size:18px; } header span { color:var(--muted); padding-bottom:12px; }
   main { display:grid; grid-template-columns: 340px minmax(0,1fr) 260px; grid-template-rows:minmax(0,1fr); gap:16px; padding:16px 20px; flex:1; min-height:0; }
   @media (max-width: 1000px) { body { height:auto; } main, main#cv { grid-template-columns:minmax(0,1fr); grid-template-rows:none; } .preview { min-height:0; } .preview img { height:auto; } }
+  /* The CV tab fills the window at any width and scrolls inside. */
+  body:has(#cv:not([hidden])) { height:100vh; height:100dvh; }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; display:flex; flex-direction:column; min-height:0; }
   textarea { flex:1; min-height:240px; width:100%; resize:none; background:transparent; color:inherit; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; }
   .option { display:flex; gap:12px; align-items:center; margin:10px 0; padding:10px; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
@@ -42,23 +44,40 @@
   nav button { background:none; color:var(--muted); border-radius:0; border-bottom:2px solid transparent; font-weight:600; padding:6px 16px 12px; }
   nav button:hover { color:var(--ink); }
   nav button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--accent); }
-  main#cv { grid-template-columns: minmax(0,920px); justify-content:center; }
+  main#cv { grid-template-columns:minmax(0,920px); grid-template-rows:minmax(0,1fr); justify-content:center; }
   dialog { border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--ink); padding:20px; min-width:280px; }
   dialog::backdrop { background:rgba(0,0,0,.45); }
   dialog p { margin:0 0 18px; font-weight:600; } dialog form { display:flex; justify-content:flex-end; gap:8px; }
-  .editor { overflow:auto; padding-top:0; }
+  .editor { overflow:hidden; padding-top:0; }
+  /* CV tab: sections on the left, the one being worked on beside them; each scrolls on its own. */
+  .layout { flex:1; min-height:0; display:grid; grid-template-columns:190px minmax(0,1fr); grid-template-rows:minmax(0,1fr); margin:-10px -14px -14px; }
+  .side { display:flex; flex-direction:column; gap:2px; margin:0; align-self:stretch; padding:12px; overflow:auto; border-right:1px solid var(--line); }
+  nav.side button.nav-item, nav.side button.nav-add { display:flex; flex:none; align-items:baseline; flex-wrap:wrap; gap:0 6px; width:100%; text-align:left; border:0; border-radius:8px; padding:6px 8px; color:var(--muted); font-weight:500; }
+  nav.side button.nav-item:hover, nav.side button.nav-add:hover { background:var(--bg); color:var(--ink); }
+  nav.side button.nav-item[aria-current="true"] { background:var(--bg); color:var(--ink); font-weight:600; }
+  nav.side .count { margin-left:auto; font-size:12px; font-weight:400; } .nav-item .badge { margin:0; flex-basis:100%; font-weight:400; } .nav-item .badge:empty { display:none; }
+  nav.side button.nav-add { color:var(--accent); margin-top:8px; border-top:1px solid var(--line); border-radius:0; padding-top:10px; }
+  .nav-item.holds-next > span:first-child::after { content:" ●"; color:var(--accent); font-size:10px; }
+  .nav-item.holds-required > span:first-child::after { content:" ●"; color:var(--bad); font-size:10px; }
+  .actions.sections { width:300px; max-height:70vh; overflow:auto; } .actions.sections strong { display:block; font-weight:600; } .actions.sections small { color:var(--muted); }
+  .panes { overflow:auto; padding:14px 18px; min-width:0; }
+  .pane h2 { font-size:17px; margin:0 0 10px; }
+  .pane .grid { grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); }
+  @media (max-width: 700px) { .layout { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); } .side { flex-direction:row; flex-wrap:wrap; border-right:0; border-bottom:1px solid var(--line); } nav.side button.nav-item, nav.side button.nav-add { width:auto; margin:0; border-top:0; padding:6px 8px; } nav.side .count { margin-left:0; } .nav-item .badge { flex-basis:auto; } }
   .bar { position:sticky; top:0; z-index:1; background:var(--panel); margin:0 -14px; padding:14px 14px 6px; border-radius:9px 9px 0 0; border-bottom:1px solid var(--line); margin-bottom:10px; }
-  /* Stacked layout: the page scrolls, not the panel, so the bar has to stick to the window. */
-  @media (max-width: 1000px) { main#cv .editor { overflow:visible; } }
   .bar p { margin:0 0 8px; } .grow { flex:1; } .ok { color:var(--ok); } .hint { color:var(--muted); font-size:13px; margin:6px 0; }
   a { color:var(--accent); }
   fieldset { border:0; padding:0; margin:0; min-width:0; }
   details { margin:0 0 12px; } summary { cursor:pointer; font-weight:600; padding:4px 0; }
-  details.card { border:1px solid var(--line); border-radius:8px; padding:4px 10px; margin:6px 0 6px 14px; }
-  details.card[open] { padding-bottom:10px; } details.card > summary { font-weight:500; } details.card > summary small { color:var(--muted); margin-left:8px; font-weight:400; }
+  details.card { border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:0 0 10px; }
+  details.card[open] { padding-bottom:12px; border-color:var(--muted); } details.card > summary { list-style:none; font-weight:400; } details.card > summary::-webkit-details-marker { display:none; }
+  .head { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:0 10px; align-items:baseline; }
+  .head > span:first-child { font-weight:600; } .head > .badge { grid-column:2; grid-row:1; margin:0; }
+  .head > small { grid-column:1 / 3; grid-row:2; color:var(--muted); font-size:13px; line-height:20px; min-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .head::after { content:"Edit"; grid-column:3; grid-row:1; color:var(--accent); font-size:13px; font-weight:500; } details.card[open] .head::after { content:"Done"; }
+  .card ul.written { list-style:disc; padding-left:18px; margin:6px 0 0; overflow:visible; } .card ul.written li { border:0; padding:1px 0; border-radius:0; background:none; }
+  .card ul.written:empty, details.card[open] ul.written { display:none; } details.card[open] > summary { margin-bottom:8px; }
   .badge { font-size:12px; margin-left:8px; color:var(--warn); } .badge.need { color:var(--bad); }
-  /* Add buttons line up with the entries above them. */
-  details[data-section]:not([data-section="contact"]) > button[data-add], details[data-section] > .templates { margin-left:14px; }
   .heading { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 8px; }
   .title { flex:1; min-width:250px; } .title small { display:block; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .title small.ok { color:var(--ok); }
@@ -98,10 +117,12 @@
   .cal-toggle { position:absolute; right:2px; top:50%; transform:translateY(-50%); background:none; color:var(--muted); border:0; padding:2px 8px; }
   .calendar { position:fixed; inset:auto; margin:0; width:250px; padding:8px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 28px rgba(0,0,0,.35); }
   .calendar button { background:none; color:var(--ink); border:0; font-weight:400; padding:6px 0; border-radius:6px; } .calendar button:hover { background:var(--bg); } .calendar button.on { background:var(--accent); color:var(--panel); }
+  .calendar button.cursor { outline:2px solid var(--accent); outline-offset:-2px; opacity:1; } .calendar button.cursor:not(.on) { background:var(--bg); }
   .cal-head { display:flex; justify-content:space-between; align-items:center; gap:6px; } .cal-head button { width:34px; font-size:18px; } .calendar .dim { opacity:.3; }
   .cal-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; margin:6px 0; } .cal-foot { display:flex; gap:4px; border-top:1px solid var(--line); padding-top:6px; } .cal-foot button { flex:1; font-size:13px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; padding:5px 6px; border:1px solid var(--line); border-radius:6px; }
   .chip { display:inline-flex; align-items:center; gap:4px; background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:1px 4px 1px 10px; font-size:13px; }
+  .chip[draggable="true"] { cursor:grab; } #cv details.card.drop, #cv .templates button.drop { outline:2px dashed var(--accent); outline-offset:-2px; }
   .chip button { background:none; color:var(--muted); border:0; padding:0 4px; font-weight:400; line-height:1.4; }
   .f .chips input { flex:1; min-width:160px; width:auto; border:0; padding:2px; background:transparent; }
   .strength > span:first-child { white-space:nowrap; }
@@ -113,17 +134,24 @@
   .offers button:hover { color:var(--ink); }
   .templates { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; } .templates[hidden] { display:none; } .templates > span { width:100%; font-size:12px; color:var(--muted); }
   .combo { position:relative; }
-  .combo ul.options { position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:4; max-height:200px; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px; box-shadow:0 8px 28px rgba(0,0,0,.3); }
-  .combo ul.options[hidden] { display:none; } .combo ul.options li { padding:6px 8px; border:0; border-radius:5px; font-size:14px; } .combo ul.options li:hover, .combo ul.options li[aria-selected="true"] { background:var(--bg); }
+  .chips .combo { flex:1; min-width:160px; } .f .chips .combo input { min-width:0; width:100%; }
+  .combo ul.options { position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:4; max-height:min(360px, 45vh); overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px; box-shadow:0 8px 28px rgba(0,0,0,.3); }
+  .combo ul.options[hidden] { display:none; } .combo ul.options li { padding:6px 8px; border:0; border-radius:5px; font-size:14px; } .combo ul.options li small { float:right; margin-left:12px; color:var(--muted); font-size:12px; } .combo ul.options li:hover, .combo ul.options li[aria-selected="true"] { background:var(--bg); }
   .answer { margin-bottom:6px; } .answer > span { display:block; font-size:12px; color:var(--muted); margin-bottom:2px; }
   .rich .text:empty::before { content:attr(data-placeholder); color:var(--muted); opacity:.7; pointer-events:none; }
   /* Where the "Next" tip points: a soft fill in the accent colour, until the cursor is there or the entry is done. */
   #cv .f.suggested input:not(.chips input), #cv .f.suggested textarea, #cv .f.suggested select, #cv .f.suggested .chips, #cv .rich.suggested .text, #cv .bullets.suggested > button, #cv .bullets.suggested .rich .text:empty, #cv button.suggested, #cv .templates.suggested { background:color-mix(in srgb, var(--accent) 16%, transparent); }
   #cv .f.suggested input:focus, #cv .f.suggested textarea:focus, #cv .f.suggested select:focus, #cv .f.suggested .chips:focus-within, #cv .rich.suggested .text:focus, #cv .bullets.suggested .rich .text:focus { background:transparent; }
   .templates { border-radius:8px; } #cv .templates.suggested { padding:8px; }
+  /* What is required is marked in red, over any suggestion. */
+  #cv .f.required-next input:not(.chips input), #cv .f.required-next textarea, #cv .f.required-next .chips, #cv button.required-next:not(:disabled) { background:color-mix(in srgb, var(--bad) 18%, transparent); }
+  #cv .f.required-next input:focus, #cv .f.required-next textarea:focus, #cv .f.required-next .chips:focus-within { background:transparent; }
+  #cv button.required-next { outline:2px solid var(--bad); outline-offset:1px; }
+  .strength .tip.required { color:var(--bad); }
   /* Words that go with a hint share its colour. */
-  .templates.suggested > span, .bullets.suggested .prompts > span { color:var(--accent); font-weight:600; }
-  details.holds-next > summary::after { content:"● next"; color:var(--accent); font-size:12px; font-weight:600; margin-left:8px; }
+  .templates.suggested > span { color:var(--accent); font-weight:600; }
+  details.holds-next .head > span:first-child::after { content:"● next"; color:var(--accent); font-size:12px; margin-left:8px; }
+  details.holds-required .head > span:first-child::after { content:"● required"; color:var(--bad); font-size:12px; margin-left:8px; }
   .phone { display:grid; grid-template-columns:104px 1fr; gap:8px; align-items:start; }
   .grid > .phone { grid-column:span 2; } @media (max-width:560px) { .grid > .phone { grid-column:1 / -1; } }
   .combo.countries ul.options { right:auto; width:300px; max-height:260px; white-space:pre; }
@@ -143,6 +171,7 @@
 <header><h1>Zume</h1><span>Paste a job description, get a one-page resume.</span><nav role="tablist"><button role="tab" id="tab-gen" aria-controls="gen" aria-selected="true">Generate</button><button role="tab" id="tab-cv" aria-controls="cv" aria-selected="false">CV</button></nav></header>
 <main id="gen">
   <section class="panel">
+    <div class="empty" id="gate" hidden><div><p><strong>Add your CV first</strong></p><p>Resumes are written from it. You need your name, email and one job.</p><button id="gate-go">Create or upload CV</button></div></div>
     <textarea id="jd" placeholder="Paste the job description here…"></textarea>
     <label class="option">
       <span>Summary section<small id="summary-help">A short intro at the top, written for this job</small></span>
@@ -224,7 +253,18 @@ $("history").onclick = async (e) => {
   const li = e.target.closest("li[data-id]"); if (li) select(li.dataset.id);
 };
 $("q").oninput = loadHistory;
+// Resumes are written from a saved CV, so without one there is nothing to generate from.
+async function gate() {
+  const none = !(await api("/api/cv/versions")).length;
+  $("gate").hidden = !none;
+  for (const el of [$("jd"), $("summary").closest("label"), $("go")]) el.hidden = none;
+  return none;
+}
+$("gate-go").onclick = () => showTab("cv");
+// Someone without a CV starts on the CV tab.
+window.addEventListener("DOMContentLoaded", async () => { if (await gate()) showTab("cv"); });
 function showTab(tab, version) {
+  if (tab === "gen") void gate();
   for (const t of ["gen", "cv"]) { $(t).hidden = t !== tab; $(`tab-${t}`).setAttribute("aria-selected", t === tab); }
   if (tab === "cv") window.openCV(version);
 }

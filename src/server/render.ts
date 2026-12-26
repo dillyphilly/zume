@@ -62,7 +62,8 @@ function summary(plan: Plan): string {
 function datedSection(cv: CV, key: SectionKey, pes: PlanEntry[]): string {
   const sorted = sortByRecency(pes.map((pe) => ({ pe, e: (cv.sections[key] as any[]).find((x) => x.id === pe.id)! })).filter((x) => x.e), (x) => x.e);
   const blocks = sorted.map(({ pe, e }) => {
-    const title = e.subtitle ? `${escapeTeX(e.title)} $|$ ${escapeTeX(e.subtitle)}` : escapeTeX(e.title);
+    const side: string | undefined = key === "projects" ? e.skills?.join(", ") : e.subtitle;
+    const title = side ? `${escapeTeX(e.title)} $|$ ${escapeTeX(side)}` : escapeTeX(e.title);
     return `     \\textbf{${title}} \\hfill \\textbf{${fmtRange(e.start, e.end)}}\n${bulletList(pe.bullets)} \\itemVerticalSpacing`;
   });
   return `%-----------${TITLES[key]}-----------\n\\section{${TITLES[key]}}\n` + wrap(blocks.join("\n\n"));

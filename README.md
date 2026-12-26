@@ -28,7 +28,19 @@ editing the YAML file has no effect.
   version leaves you with no CV; `cv.yaml` is not imported again.
 - Publications and patents can each have a link, which the resume shows as "Link".
 - **Required:** only your name, email and one job. The meter at the top suggests what to add next.
-- **Sections** follow a LinkedIn profile. In bullets, ⌘B / ⌘U / ⌘I (or the buttons) set bold, underline and italic.
+- **Sections** are in the sidebar: Contact, Experience, Education, Projects, Skills and About you, plus any other that
+  has something in it. **+ Add section** offers the rest (they follow a LinkedIn profile).
+- **Red** marks what is required before resumes can be made (name, email, one job, then saving). Other required
+  fields turn red once one is left filled in wrongly, or you save without them. Without a saved CV the
+  app opens on the CV tab. **Blue** marks what would make the CV stronger.
+- The **Next** tip goes down the sidebar twice: the basics of each section, then links, bullets and courses, ending on
+  About you.
+- Entries read as they would on a resume; click one to edit it and press **Done** when finished. Done on an entry with nothing in it removes it.
+- Jobs and projects list the **skills used**. Pick from your skills or type a new one, which is added to Skills.
+  Projects print theirs beside the title.
+- Drag a skill onto another category to move it there, or onto a "+" category button to start that category with it.
+  A skill added this way leaves the Skills section when no job or project uses it.
+- In bullets, ⌘B / ⌘U / ⌘I (or the buttons) set bold, underline and italic.
 - Versions are named `First Last CV yy.mm vN`, numbered within each month. Each resume records its version and keeps a
   copy of the CV as it was then.
 
