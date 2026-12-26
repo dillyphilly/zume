@@ -21,11 +21,11 @@ There is no review or edit step. The JD is assumed to be clean, so there is no i
 | Topic | Decision |
 |---|---|
 | Users / hosting | Just Dylan, local on macOS |
-| Source of truth | Structured data (YAML), rendered via a LaTeX template |
+| Source of truth | Versioned structured data (see §9a), seeded from YAML, rendered via a LaTeX template |
 | LLM | Anthropic API, key in `.env`, never committed. Model set by `ZUME_MODEL`, **defaulting to the cheapest Claude model** (Haiku) |
 | Output | PDF preview + PDF download (no `.tex` export; Overleaf is retired for this workflow) |
 | Summary | Per-run toggle in the UI, **on by default**. LLM-written when on |
-| Section policy | **Fixed:** contact, education, skills, experience. **LLM-chosen** (include or drop by judgment): summary (when toggled on), projects, leadership, event planning, awards, publications, languages |
+| Section policy | **Fixed:** contact, experience; education and skills when the CV has them. **LLM-chosen** (include or drop by judgment): summary (when toggled on), projects, volunteering, organizations, certifications, awards, publications, patents, test scores, languages |
 | LLM freedom | Free rewrite of summary, skills and bullets. Free selection of jobs and experiences. Education details (GPA, courses) are LLM-editable within limits (§5). **Dates are locked.** Contact info is static |
 | Truthfulness | Never invent facts. Reframing is allowed; new claims are not (see §6) |
 | Gap rule | Enforced in code, with LLM re-prompt on violation (see §7) |
@@ -73,7 +73,7 @@ profile:                                                           # grounding f
 skills_pool:                                                       # LLM may regroup/reorder/omit; items must come from here
   categories: [{ name, items: [...] }]
 sections:
-  experience | projects | leadership | event_planning:
+  experience | projects | volunteering | organizations:
     - id: socotec
       title: AI Software Engineer
       org: Socotec
@@ -84,7 +84,7 @@ sections:
   awards | publications | languages: same shape, simpler
 ```
 
-**Section policy.** Contact, education, skills and experience are always rendered. Every other section (summary, projects, leadership, event planning, awards, publications, languages) is included or dropped by the LLM based on JD relevance and available space.
+**Section policy.** Contact and experience are always rendered; education and skills whenever the CV has them. Every other section (summary, projects, volunteering, organizations, certifications, awards, publications, patents, test scores, languages) is included or dropped by the LLM based on JD relevance and available space.
 
 **Education editing rules.** Institution, degree, graduation date and location are locked and always present. The LLM may omit the GPA (but never alter it), choose and reorder a subset of `courses_pool` (never add a course), and trim or omit the secondary detail line. High-school entries (`level: high_school` in `cv.yaml`) are never rendered while a college entry exists; this is a fixed code rule, not a model decision, and they are also hidden from the model's prompt. Education stays near the top, as in the current CV.
 
@@ -135,7 +135,7 @@ Work in whole months over the **Experience** section.
 5. **On violation**: re-prompt the LLM with the specific uncovered month-ranges and the candidate entries that would cover them. Allow up to 3 retries.
 6. **If it still fails**: the code repairs deterministically by adding the shortest set of entries that closes the gap, since you said "IF POSSIBLE". Log a warning.
 
-This applies to Experience only. Projects, leadership and events are not part of continuous employment.
+This applies to Experience only. Projects, volunteering and organizations are not part of continuous employment.
 
 ## 8. Page-fit loop
 
@@ -164,6 +164,26 @@ runs(id, created_at, finished_at, company, position, jd_text, include_summary, m
 ```
 
 The UI lists runs newest first, with a search box over company and position. Each run has Open, Download and Delete actions. `plan_json` stores the selection and rewritten bullets, which is useful for debugging and for "regenerate".
+
+## 9a. CV versions and PDF import
+
+The CV is stored in SQLite (`cv_versions`); `data/cv.yaml` only seeds version 1.
+
+- **Upload** a PDF: the model transcribes it into a draft; code assigns ids and flags values not found in the PDF's text,
+  missing or unstated months, model-written profile facts and content that fit no section. Saving creates a **new
+  version** (only uploads do) and makes it active. There is no merge; the review lists what would be left out. Nothing
+  reaches a resume until it is saved.
+- **Edit** a version on the CV tab and save: the version is updated in place.
+- **Active** version: the one resumes are generated from; any version can be made active.
+- **Duplicate** makes a new version with the same content, without making it active.
+- **Delete** hides a version (`deleted_at`), so numbering and the names on past resumes are unaffected. Deleting the active one activates the newest remaining.
+- **Runs** record `cv_version_id` and their own copy of the CV (`cv_json`), since versions can be edited later. The UI
+  says "edited since" when they differ. Runs made before versioning have neither.
+- **Names** are automatic: `First Last CV yy.mm vN`, where N counts the versions made that month.
+- **Required:** name, email and one job. An entry that has been started needs its own basics (title and dates, or
+  school and graduation). **About** is optional guided questions plus notes; both ground the summary, as do bullets.
+- **Sections** follow a LinkedIn profile. CVs saved with the older `leadership` and `event_planning` sections are read as
+  `organizations` and `volunteering`.
 
 ## 10. Repo layout
 

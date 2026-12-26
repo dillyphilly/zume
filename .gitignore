@@ -4,3 +4,4 @@ node_modules
 data/runs/
 data/test-runs/
 data/*.db*
+data/uploads/

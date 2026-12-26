@@ -1,11 +1,12 @@
+import { profileFacts } from "../shared/guides";
 import { readFileSync } from "fs";
 import YAML from "yaml";
-import { CV, ALL_SECTIONS, type SectionKey } from "../shared/schema";
+import { CV, ALL_SECTIONS, upgradeSections, type SectionKey } from "../shared/schema";
 
 export const ROOT = new URL("../../", import.meta.url).pathname;
 
 export function loadCV(path = ROOT + "data/cv.yaml"): CV {
-  return CV.parse(YAML.parse(readFileSync(path, "utf8")));
+  return CV.parse(upgradeSections(YAML.parse(readFileSync(path, "utf8"))));
 }
 
 /** Lookup tables used by validators/renderers. */
@@ -18,7 +19,7 @@ export function indexCV(cv: CV) {
       for (const b of e.bullets ?? []) bullets.set(b.id, { text: b.text, facts: b.facts ?? [], entryId: e.id, section: key });
     }
   }
-  const profile = new Map<string, string>(cv.profile.facts.map((f, i) => [`profile-${i + 1}`, f]));
+  const profile = new Map<string, string>(profileFacts(cv.profile).map((f, i) => [`profile-${i + 1}`, f]));
   return { entries, bullets, profile };
 }
 export type CVIndex = ReturnType<typeof indexCV>;

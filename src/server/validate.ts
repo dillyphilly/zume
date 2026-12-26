@@ -1,3 +1,4 @@
+import { profileFacts } from "../shared/guides";
 import { indexCV, visibleEducation } from "./cv";
 import { findGaps, repairGaps, candidatesFor } from "./gaps";
 import { stripMarkup } from "./markup";
@@ -45,7 +46,7 @@ export function summaryCorpus(cv: CV, plan: Pick<Plan, "summary" | "company" | "
   const idx = indexCV(cv);
   const names = ALL_SECTIONS.flatMap((k) => (cv.sections[k] as any[]).flatMap((e) => [e.title, e.subtitle ?? ""]));
   return [
-    ...cv.profile.facts, ...names,
+    ...profileFacts(cv.profile), ...names,
     ...(plan.summary?.source_ids ?? []).map((s) => idx.bullets.get(s)?.text ?? idx.profile.get(s) ?? ""),
     ...cv.education.map((e) => `${e.institution} ${e.degree ?? ""} ${e.graduated}`),
     plan.company, plan.position,
@@ -89,7 +90,7 @@ export function validatePlan(cv: CV, plan: Plan, includeSummary: boolean): Issue
   const idx = indexCV(cv);
   if (!plan.experience.length) issues.push({ kind: "schema", message: "Experience section must contain at least one entry." });
   if (includeSummary && !plan.summary) issues.push({ kind: "schema", message: "A summary is required." });
-  if (!plan.skills.length) issues.push({ kind: "schema", message: "Skills section must not be empty." });
+  if (!plan.skills.length && cv.skills_pool.categories.some((c) => c.items.length)) issues.push({ kind: "schema", message: "Skills section must not be empty." });
 
   for (const key of ALL_SECTIONS) {
     for (const pe of plan[key]) {
@@ -141,9 +142,13 @@ export function fallbackRepair(cv: CV, plan: Plan, includeSummary: boolean): { p
       if (kept.length) {
         p.summary = { text: kept.join(" "), source_ids: p.summary!.source_ids };
         warnings.push("Summary trimmed: removed sentence(s) with unsupported claims.");
+      } else if (!cv.profile.facts.length) {
+        // Answers to the About questions aren't written to be printed, so there is nothing to fall back to.
+        p.summary = null;
+        warnings.push("Summary left out (the model's draft had unsupported claims).");
       } else {
         const facts = cv.profile.facts.slice(0, 3).map((f) => f.replace(/\.$/, ""));
-        p.summary = { text: facts.slice(0, 2).join(". ") + ".", source_ids: ["profile-1", "profile-2"] };
+        p.summary = { text: facts.slice(0, 2).join(". ") + ".", source_ids: ["profile-1", "profile-2"].slice(0, facts.length) };
         warnings.push("Summary written from profile facts (the model's draft had unsupported claims).");
       }
     }

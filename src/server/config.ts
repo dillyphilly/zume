@@ -8,6 +8,8 @@ export const limits = {
   llmTimeoutS: () => num("ZUME_LLM_TIMEOUT_S", 20),
   /** Retries after a failed/timed-out model call (0 = none). */
   llmRetries: () => Math.floor(num("ZUME_LLM_RETRIES", 1)),
+  /** Max seconds to read an uploaded CV (much more output than a resume plan). */
+  importTimeoutS: () => num("ZUME_IMPORT_TIMEOUT_S", 120),
   /** Max seconds for an entire run (all model calls, compiles, fitting). */
   runTimeoutS: () => num("ZUME_RUN_TIMEOUT_S", 60),
 };

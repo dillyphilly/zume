@@ -1,6 +1,7 @@
+import { profileFacts } from "../shared/guides";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { Plan, type CV } from "../shared/schema";
+import { Plan, DATED_SECTIONS, PLAIN_SECTIONS, type CV } from "../shared/schema";
 import { fullPlan } from "./render";
 import { visibleEducation } from "./cv";
 import { limits } from "./config";
@@ -28,13 +29,13 @@ HARD RULES (a program validates these and will reject violations):
 5. Education: include every education id listed (high school is handled by the system; ignore it). You may hide the GPA (show_gpa=false), choose/reorder a subset of courses_pool, and trim detail_line to a subset of its original comma-separated items (or null). Never change a GPA or add a course.
 6. Experience gap rule: don't leave holes in the employment timeline. You may drop an experience entry only if the other included entries cover every month of it. Older jobs may be dropped from the tail of the timeline. The most recent job must stay.
 7. Bullet markup: only **bold** (key metrics and JD-relevant keywords), __underline__ (key skills/technologies), *italic*. No LaTeX, no bullets symbols, no line breaks.
-8. Optional sections (projects, leadership, event_planning, awards, publications, languages) are included only when relevant to this JD: an empty array omits the section. Experience, skills and education are always required.
+8. Optional sections (projects, volunteering, organizations, certifications, awards, publications, patents, test_scores, languages) are included only when relevant to this JD: an empty array omits the section. Experience is always required. Include every education id listed, and a skills section whenever skills_pool has items; when either is empty in the data, leave it empty.
 
 QUALITY: maximize alignment with the JD. Mirror the JD's own keywords and priorities wherever they truthfully describe the candidate's experience; lead each entry with its most JD-relevant bullet; prefer metrics. Entry order is irrelevant (the system sorts by recency).
 
 LENGTH: the result must fit ONE page. You cannot measure, so select somewhat MORE than fits (about 10-25% extra) and set priority on every entry and bullet (1 = essential, 10 = first to cut). The system trims the lowest-priority items and checks the fit. Typical one page: ~5-6 experience entries with 2-3 bullets each, a few projects, and few other sections.
 
-SUMMARY: if include_summary is true, write 2-3 sentences (max ~55 words) tailored to the JD, built only from profile facts and cited bullets (source_ids may be ids like "profile-2" or bullet ids). If false, summary must be null.`;
+SUMMARY: if include_summary is true, write 2-3 sentences (max ~55 words) tailored to the JD, built only from profile facts and cited bullets (source_ids may be ids like "profile-2" or bullet ids). profile_facts may be empty: then build it from experience and project bullets. A "Looking for:" fact is the job they want, not experience they have. If false, summary must be null.`;
 
 function cvForPrompt(cv: CV) {
   const bul = (bs?: { id: string; text: string }[]) => bs?.map((b) => ({ id: b.id, text: b.text }));
@@ -42,11 +43,11 @@ function cvForPrompt(cv: CV) {
   const plain = (es: any[]) => es.map((e) => ({ id: e.id, title: e.title, lines: e.lines, bullets: bul(e.bullets) }));
   const s = cv.sections;
   return {
-    profile_facts: cv.profile.facts.map((f, i) => ({ id: `profile-${i + 1}`, text: f })),
+    profile_facts: profileFacts(cv.profile).map((f, i) => ({ id: `profile-${i + 1}`, text: f })),
     education: visibleEducation(cv),
     skills_pool: cv.skills_pool.categories,
-    experience: dated(s.experience), projects: dated(s.projects), leadership: dated(s.leadership), event_planning: dated(s.event_planning),
-    awards: plain(s.awards), publications: plain(s.publications), languages: plain(s.languages),
+    ...Object.fromEntries(DATED_SECTIONS.map((k) => [k, dated(s[k])])),
+    ...Object.fromEntries(PLAIN_SECTIONS.map((k) => [k, plain(s[k])])),
   };
 }
 
@@ -99,7 +100,8 @@ export class MockLLM implements LLM {
     const company = /\bat ([A-Z][\w&.-]*)/.exec(req.jd)?.[1] ?? "Acme";
     const position = req.jd.split("\n")[0]!.replace(/\bat .*/, "").trim() || "Software Engineer";
     const base = req.feedback?.plan ?? fullPlan(req.cv);
-    const summary = req.includeSummary ? { text: "Software engineer with an M.S. in Data Science and B.S. in Computer Science from WPI.", source_ids: ["profile-1"] } : null;
+    const firstFact = req.cv.profile.facts.length || req.cv.profile.answers ? "profile-1" : req.cv.sections.experience[0]?.bullets[0]?.id ?? "profile-1";
+    const summary = req.includeSummary ? { text: "Software engineer with an M.S. in Data Science and B.S. in Computer Science from WPI.", source_ids: [firstFact] } : null;
     return { ...base, position, company, summary };
   }
 }

@@ -5,17 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Zume</title>
 <style>
-  :root { --bg:#f6f6f4; --panel:#fff; --ink:#1a1a1a; --muted:#6b6b6b; --line:#e2e2de; --accent:#1f4fd8; --ok:#1a7f45; --warn:#b26a00; --bad:#c0262d; }
+  :root { color-scheme:light dark; --bg:#f6f6f4; --panel:#fff; --ink:#1a1a1a; --muted:#6b6b6b; --line:#e2e2de; --accent:#1f4fd8; --ok:#1a7f45; --warn:#b26a00; --bad:#c0262d; }
   @media (prefers-color-scheme: dark) { :root { --bg:#141414; --panel:#1d1d1d; --ink:#ececec; --muted:#9a9a9a; --line:#2e2e2e; --accent:#7ba0ff; --ok:#4cc27e; --warn:#e0a040; --bad:#ff6b6b; } }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 -apple-system, system-ui, sans-serif; }
-  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px; }
-  header h1 { margin:0; font-size:18px; } header span { color:var(--muted); }
-  main { display:grid; grid-template-columns: 340px 1fr 260px; gap:16px; padding:16px 20px; height:calc(100vh - 54px); }
-  @media (max-width: 1000px) { main { grid-template-columns:1fr; height:auto; } }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 -apple-system, system-ui, sans-serif; height:100vh; display:flex; flex-direction:column; }
+  header { padding:14px 20px 0; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px; }
+  header h1 { margin:0; font-size:18px; } header span { color:var(--muted); padding-bottom:12px; }
+  main { display:grid; grid-template-columns: 340px minmax(0,1fr) 260px; grid-template-rows:minmax(0,1fr); gap:16px; padding:16px 20px; flex:1; min-height:0; }
+  @media (max-width: 1000px) { body { height:auto; } main, main#cv { grid-template-columns:minmax(0,1fr); grid-template-rows:none; } .preview { min-height:0; } .preview img { height:auto; } }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; display:flex; flex-direction:column; min-height:0; }
   textarea { flex:1; min-height:240px; width:100%; resize:none; background:transparent; color:inherit; border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; }
-  label.row { display:flex; gap:8px; align-items:center; margin:10px 0; }
+  .option { display:flex; gap:12px; align-items:center; margin:10px 0; padding:10px; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+  .option > span { flex:1; } .option small { display:block; color:var(--muted); }
+  .switch { appearance:none; flex:none; width:36px; height:20px; margin:0; border-radius:999px; background:var(--line); position:relative; cursor:pointer; }
+  .switch::before { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.3); transition:transform .15s; }
+  .switch:checked { background:var(--accent); } .switch:checked::before { transform:translateX(16px); }
   button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 14px; font:inherit; font-weight:600; cursor:pointer; }
   button.secondary { background:transparent; color:var(--ink); border:1px solid var(--line); font-weight:500; }
   button:disabled { opacity:.5; cursor:default; }
@@ -23,7 +27,8 @@
   .pill { font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); }
   .el { color:var(--muted); font-variant-numeric:tabular-nums; }
   .pill.done { color:var(--ok); } .pill.needs_attention { color:var(--warn); } .pill.error { color:var(--bad); }
-  iframe { flex:1; width:100%; border:1px solid var(--line); border-radius:8px; background:#fff; min-height:600px; }
+  .preview { flex:1; min-height:0; display:flex; justify-content:center; }
+  .preview img { width:100%; height:100%; object-fit:contain; }
   .empty { flex:1; display:grid; place-items:center; color:var(--muted); text-align:center; }
   .spinner { width:14px; height:14px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; display:inline-block; }
   @keyframes spin { to { transform:rotate(360deg); } }
@@ -32,15 +37,117 @@
   ul { list-style:none; margin:0; padding:0; overflow:auto; }
   li { padding:8px 6px; border-bottom:1px solid var(--line); cursor:pointer; border-radius:6px; }
   li:hover, li.sel { background:var(--bg); } li small { color:var(--muted); display:block; }
+  [hidden] { display:none !important; }
+  nav { margin-left:auto; display:flex; gap:4px; align-self:flex-end; margin-bottom:-1px; }
+  nav button { background:none; color:var(--muted); border-radius:0; border-bottom:2px solid transparent; font-weight:600; padding:6px 16px 12px; }
+  nav button:hover { color:var(--ink); }
+  nav button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--accent); }
+  main#cv { grid-template-columns: minmax(0,920px); justify-content:center; }
+  dialog { border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--ink); padding:20px; min-width:280px; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog p { margin:0 0 18px; font-weight:600; } dialog form { display:flex; justify-content:flex-end; gap:8px; }
+  .editor { overflow:auto; padding-top:0; }
+  .bar { position:sticky; top:0; z-index:1; background:var(--panel); margin:0 -14px; padding:14px 14px 6px; border-radius:9px 9px 0 0; border-bottom:1px solid var(--line); margin-bottom:10px; }
+  /* Stacked layout: the page scrolls, not the panel, so the bar has to stick to the window. */
+  @media (max-width: 1000px) { main#cv .editor { overflow:visible; } }
+  .bar p { margin:0 0 8px; } .grow { flex:1; } .ok { color:var(--ok); } .hint { color:var(--muted); font-size:13px; margin:6px 0; }
+  a { color:var(--accent); }
+  fieldset { border:0; padding:0; margin:0; min-width:0; }
+  details { margin:0 0 12px; } summary { cursor:pointer; font-weight:600; padding:4px 0; }
+  details.card { border:1px solid var(--line); border-radius:8px; padding:4px 10px; margin:6px 0 6px 14px; }
+  details.card[open] { padding-bottom:10px; } details.card > summary { font-weight:500; } details.card > summary small { color:var(--muted); margin-left:8px; font-weight:400; }
+  .badge { font-size:12px; margin-left:8px; color:var(--warn); } .badge.need { color:var(--bad); }
+  /* Add buttons line up with the entries above them. */
+  details[data-section]:not([data-section="contact"]) > button[data-add], details[data-section] > .templates { margin-left:14px; }
+  .heading { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 8px; }
+  .title { flex:1; min-width:250px; } .title small { display:block; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .title small.ok { color:var(--ok); }
+  .picker { margin:0 0 0 -7px; position:relative; } .picker > summary { font-size:18px; padding:0 7px; border-radius:6px; list-style:none; width:fit-content; max-width:100%; }
+  .picker > summary::-webkit-details-marker { display:none; } .picker > summary::after { content:"▾"; color:var(--muted); margin-left:8px; font-size:14px; } .picker > summary:hover { background:var(--bg); }
+  .menu { position:absolute; top:calc(100% + 4px); left:0; z-index:5; width:min(420px, 85vw); max-height:60vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:6px; box-shadow:0 8px 28px rgba(0,0,0,.3); }
+  .menu ul { overflow:visible; } .menu li { display:flex; gap:8px; align-items:center; cursor:default; }
+  .menu .pick { flex:1; min-width:0; text-align:left; background:none; color:inherit; padding:0; font-weight:400; } .menu .pick strong { display:block; } .menu .pick small { display:block; color:var(--muted); }
+  .menu .upload { display:block; padding:8px 0 0; } .menu .upload button { width:100%; }
+  .menu button.more { background:none; color:var(--muted); border:0; padding:2px 8px; border-radius:6px; font-size:18px; line-height:1; } .menu button.more:hover { background:var(--panel); color:var(--ink); }
+  .actions { position:fixed; inset:auto; margin:0; padding:4px; min-width:170px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 28px rgba(0,0,0,.35); }
+  .actions:popover-open { display:flex; flex-direction:column; }
+  .actions button { background:none; color:var(--ink); text-align:left; font-weight:400; padding:6px 10px; border-radius:5px; } .actions button:hover { background:var(--bg); } .actions button.danger { color:var(--bad); }
+  .menu .hint { margin:6px; }
+  .title > strong { display:block; font-size:18px; }
+  .star { color:#e8a400; margin-right:5px; }
+  .bullets-head { display:flex; justify-content:space-between; align-items:center; margin:4px 0; min-height:24px; }
+  .bullets-head > span { font-size:12px; color:var(--muted); }
+  .tools { display:flex; gap:4px; margin-right:36px; }
+  .tools button { background:transparent; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:0 9px; font-weight:400; }
+  .tools button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .rich { flex:1; min-width:0; }
+  .rich .text { padding:6px 8px; border:1px solid var(--line); border-radius:6px; min-height:34px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .rich .text:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; align-items:start; margin-bottom:8px; } .grid > button { margin-top:18px; }
+  .f { display:flex; flex-direction:column; gap:2px; } .f > span:first-child, .f > label { font-size:12px; color:var(--muted); } .wide { grid-column:1 / -1; margin-bottom:8px; }
+  .f input, .f select, .f textarea { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:transparent; color:inherit; font:inherit; }
+  .control, .datebox { display:block; }
+  .star-req { color:var(--bad); font-weight:700; }
+  .f .msg { font-size:12px; color:var(--bad); } .f.req .msg { min-height:16px; } /* room kept, so nothing jumps */
+  .f.invalid input, .f.invalid textarea, .f.invalid button.date, .f.invalid .chips { border-color:var(--bad); }
+  .title small.todo { color:var(--bad); cursor:pointer; text-decoration:underline; }
+  /* Where the cursor is: one ring everywhere, in the accent colour. */
+  #cv input:focus-visible, #cv textarea:focus-visible, #cv select:focus-visible, #cv .rich .text:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  #cv .chips:focus-within { outline:2px solid var(--accent); outline-offset:-1px; } #cv .chips input:focus-visible { outline:none; }
+  .datebox { position:relative; } .f .datebox input { padding-right:30px; }
+  .cal-toggle { position:absolute; right:2px; top:50%; transform:translateY(-50%); background:none; color:var(--muted); border:0; padding:2px 8px; }
+  .calendar { position:fixed; inset:auto; margin:0; width:250px; padding:8px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 28px rgba(0,0,0,.35); }
+  .calendar button { background:none; color:var(--ink); border:0; font-weight:400; padding:6px 0; border-radius:6px; } .calendar button:hover { background:var(--bg); } .calendar button.on { background:var(--accent); color:var(--panel); }
+  .cal-head { display:flex; justify-content:space-between; align-items:center; gap:6px; } .cal-head button { width:34px; font-size:18px; } .calendar .dim { opacity:.3; }
+  .cal-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; margin:6px 0; } .cal-foot { display:flex; gap:4px; border-top:1px solid var(--line); padding-top:6px; } .cal-foot button { flex:1; font-size:13px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; padding:5px 6px; border:1px solid var(--line); border-radius:6px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:1px 4px 1px 10px; font-size:13px; }
+  .chip button { background:none; color:var(--muted); border:0; padding:0 4px; font-weight:400; line-height:1.4; }
+  .f .chips input { flex:1; min-width:160px; width:auto; border:0; padding:2px; background:transparent; }
+  .strength > span:first-child { white-space:nowrap; }
+  .strength { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); margin:0 0 4px; min-width:0; }
+  .strength .track { flex:0 1 180px; min-width:60px; height:6px; border-radius:999px; background:var(--line); overflow:hidden; } .strength .track span { display:block; height:100%; background:var(--ok); transition:width .25s; }
+  .strength strong { color:var(--ink); white-space:nowrap; } .strength .tip { background:none; border:0; padding:0; font:inherit; font-weight:600; color:var(--accent); cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .f.question > span:first-child { font-size:13px; color:var(--ink); }
+  .offers { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; } .offers button { background:none; color:var(--muted); border:1px dashed var(--line); border-radius:999px; padding:1px 9px; font-size:12px; font-weight:400; }
+  .offers button:hover { color:var(--ink); }
+  .templates { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; } .templates[hidden] { display:none; } .templates > span { width:100%; font-size:12px; color:var(--muted); }
+  .combo { position:relative; }
+  .combo ul.options { position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:4; max-height:200px; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px; box-shadow:0 8px 28px rgba(0,0,0,.3); }
+  .combo ul.options[hidden] { display:none; } .combo ul.options li { padding:6px 8px; border:0; border-radius:5px; font-size:14px; } .combo ul.options li:hover, .combo ul.options li[aria-selected="true"] { background:var(--bg); }
+  .answer { margin-bottom:6px; } .answer > span { display:block; font-size:12px; color:var(--muted); margin-bottom:2px; }
+  .rich .text:empty::before { content:attr(data-placeholder); color:var(--muted); opacity:.7; pointer-events:none; }
+  /* Where the "Next" tip points: a soft fill in the accent colour, until the cursor is there or the entry is done. */
+  #cv .f.suggested input:not(.chips input), #cv .f.suggested textarea, #cv .f.suggested select, #cv .f.suggested .chips, #cv .rich.suggested .text, #cv .bullets.suggested > button, #cv .bullets.suggested .rich .text:empty, #cv button.suggested, #cv .templates.suggested { background:color-mix(in srgb, var(--accent) 16%, transparent); }
+  #cv .f.suggested input:focus, #cv .f.suggested textarea:focus, #cv .f.suggested select:focus, #cv .f.suggested .chips:focus-within, #cv .rich.suggested .text:focus, #cv .bullets.suggested .rich .text:focus { background:transparent; }
+  .templates { border-radius:8px; } #cv .templates.suggested { padding:8px; }
+  /* Words that go with a hint share its colour. */
+  .templates.suggested > span, .bullets.suggested .prompts > span { color:var(--accent); font-weight:600; }
+  details.holds-next > summary::after { content:"● next"; color:var(--accent); font-size:12px; font-weight:600; margin-left:8px; }
+  .phone { display:grid; grid-template-columns:104px 1fr; gap:8px; align-items:start; }
+  .grid > .phone { grid-column:span 2; } @media (max-width:560px) { .grid > .phone { grid-column:1 / -1; } }
+  .combo.countries ul.options { right:auto; width:300px; max-height:260px; white-space:pre; }
+  .steps { display:inline-flex; gap:4px; margin-left:8px; } button.step { padding:8px 10px; line-height:0; } button.step svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .f .bullet textarea { flex:1; width:auto; min-width:0; }
+  .f textarea { flex:none; min-height:0; resize:vertical; }
+  .bullet { display:flex; gap:6px; align-items:flex-start; margin-bottom:6px; }
+  .bullets { margin-bottom:8px; }
+  button.small { padding:3px 10px; font-size:13px; justify-self:start; }
+  .missing { color:var(--warn); font-size:13px; } ul.plain { max-height:140px; overflow:auto; } ul.plain li { border:0; padding:1px 0; cursor:default; }
+  ul.plain li:hover { background:none; }
+  .cvlink { border:0; background:none; color:var(--accent); padding:0; font-weight:500; text-decoration:underline; }
   li .x { float:right; color:var(--muted); border:0; background:none; padding:0 4px; font-weight:400; }
 </style>
 </head>
 <body>
-<header><h1>Zume</h1><span>Paste a job description, get a one-page resume.</span></header>
-<main>
+<header><h1>Zume</h1><span>Paste a job description, get a one-page resume.</span><nav role="tablist"><button role="tab" id="tab-gen" aria-controls="gen" aria-selected="true">Generate</button><button role="tab" id="tab-cv" aria-controls="cv" aria-selected="false">CV</button></nav></header>
+<main id="gen">
   <section class="panel">
     <textarea id="jd" placeholder="Paste the job description here…"></textarea>
-    <label class="row"><input type="checkbox" id="summary" checked /> Include summary</label>
+    <label class="option">
+      <span>Summary section<small id="summary-help">A short intro at the top, written for this job</small></span>
+      <input type="checkbox" role="switch" class="switch" id="summary" aria-describedby="summary-help" checked />
+    </label>
     <button id="go">Generate</button>
   </section>
   <section class="panel" id="out"><div class="empty">Your resume will appear here.</div></section>
@@ -49,6 +156,8 @@
     <ul id="history"></ul>
   </section>
 </main>
+<main id="cv" hidden></main>
+<script type="module" src="./cv.ts"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let current = null, timer = null;
@@ -92,8 +201,12 @@ async function poll() {
   for (const w of r.warnings || []) html += `<p class="warn">⚠ ${esc(w)}</p>`;
   if (r.error) html += `<p class="err">${esc(r.error)}</p>`;
   $("st").innerHTML = html; tickElapsed();
+  const status = $("st").querySelector(".status");
+  if (r.cv_deleted) status.querySelector("strong").insertAdjacentHTML("afterend", `<span class="el">${esc(r.cv_name)} (deleted)</span>`);
+  else if (r.cv_version_id) status.querySelector("strong").insertAdjacentHTML("afterend", `<button class="cvlink" data-cv="${Number(r.cv_version_id)}">${esc(r.cv_name)}</button>${r.cv_edited ? '<span class="el" title="This version has been edited since the resume was made">edited since</span>' : ""}`);
+  else status.querySelector("strong").insertAdjacentHTML("afterend", '<span class="el">unversioned CV</span>');
   const view = $("view");
-  if (r.has_pdf) { if (view.dataset.id !== r.id) { view.dataset.id = r.id; view.innerHTML = `<iframe src="/api/runs/${r.id}/pdf#toolbar=0&view=FitH"></iframe>`; } }
+  if (r.has_pdf) { if (view.dataset.id !== r.id) { view.dataset.id = r.id; view.innerHTML = `<a class="preview" href="/api/runs/${r.id}/pdf" target="_blank" title="Open the PDF"><img src="/api/runs/${r.id}/preview.png" alt="Resume preview"></a>`; } }
   else { view.dataset.id = ""; view.innerHTML = r.status === "running" ? '<div class="empty">Working on it…</div>' : ""; }
   const dl = $("dl"); if (dl) dl.onclick = () => (location.href = `/api/runs/${r.id}/pdf?download=1`);
   if (r.status === "running") timer = setTimeout(poll, 1200);
@@ -103,14 +216,21 @@ async function poll() {
 async function loadHistory() {
   const rows = await api(`/api/runs?q=${encodeURIComponent($("q").value)}`);
   $("history").innerHTML = rows.map((r) => `<li data-id="${r.id}" class="${r.id === current ? "sel" : ""}"><button class="x" data-del="${r.id}" title="Delete">✕</button>
-    <strong>${esc(r.company || (r.status === "running" ? "Running…" : "—"))}</strong><small>${esc(r.position || "")} · ${new Date(r.created_at).toLocaleDateString()} · ${r.status.replace("_"," ")}</small></li>`).join("") || `<li style="cursor:default">No runs yet.</li>`;
+    <strong>${esc(r.company || (r.status === "running" ? "Running…" : "—"))}</strong><small>${esc(r.position || "")} · ${new Date(r.created_at).toLocaleDateString()} · ${r.status.replace("_"," ")}${r.cv_name ? ` · ${esc(r.cv_name)}` : ""}</small></li>`).join("") || `<li style="cursor:default">No runs yet.</li>`;
 }
 $("history").onclick = async (e) => {
   const del = e.target.closest("[data-del]");
-  if (del) { e.stopPropagation(); if (confirm("Delete this run?")) { await api(`/api/runs/${del.dataset.del}`, { method:"DELETE" }); if (current === del.dataset.del) { current = null; $("out").innerHTML = EMPTY; } loadHistory(); } return; }
+  if (del) { e.stopPropagation(); if (await window.confirmDialog("Delete this run?", "Delete")) { await api(`/api/runs/${del.dataset.del}`, { method:"DELETE" }); if (current === del.dataset.del) { current = null; $("out").innerHTML = EMPTY; } loadHistory(); } return; }
   const li = e.target.closest("li[data-id]"); if (li) select(li.dataset.id);
 };
 $("q").oninput = loadHistory;
+function showTab(tab, version) {
+  for (const t of ["gen", "cv"]) { $(t).hidden = t !== tab; $(`tab-${t}`).setAttribute("aria-selected", t === tab); }
+  if (tab === "cv") window.openCV(version);
+}
+$("tab-gen").onclick = () => showTab("gen");
+$("tab-cv").onclick = () => showTab("cv");
+$("out").addEventListener("click", (e) => { const b = e.target.closest("[data-cv]"); if (b) showTab("cv", Number(b.dataset.cv)); });
 loadHistory();
 </script>
 </body>
